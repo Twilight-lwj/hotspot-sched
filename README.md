@@ -200,3 +200,5 @@ hotspot_sched/
 ```
 
 App 侧本机验证：`sh app/tests/run_all.sh`（Java 逻辑 151 项 + 运营商页面解析 41 项 + DoH 报文/主机名匹配 21 项 + JS 19 项 + 配置接入脚本集成 12 项，全部通过；其中含 `DETECT_SH` 真跑 sh 的假 cmd/dumpsys 用例与 Android 13 热点 XML 用例；DoH 解析与 IP 直连已在 JVM 上实网验证通过，未在真机运行）。守护脚本本机测试：`sh test/test_local.sh`（47 项，含 `detect` 子命令 on/off/unknown）。面板边到边布局用无头 Chrome 模拟 Insets（状态栏 28px / 小横条 24px）核验：顶栏高 76px、Dock 距底 32px、底部 8px 处为卡片内容。
+
+App 打包：`ANDROID_SDK=<Android SDK 目录> python3 app/build_apk.py`（需 JDK 17 与 build-tools 34+，产物输出到 `app/发行版/`；复用 `app/keys/` 下的 keystore 即可覆盖安装）。图标重新生成：`python3 app/make_icon.py`（需 Pillow）。
