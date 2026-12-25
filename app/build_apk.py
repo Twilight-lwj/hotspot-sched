@@ -19,9 +19,9 @@ import subprocess
 import sys
 import zipfile
 
-VERSION_NAME = "1.6.0"
-VERSION_CODE = 10
-APP_NAME = "定时热点"
+VERSION_NAME = "1.7.0"
+VERSION_CODE = 11
+APP_NAME = "热点管理中枢"
 PACKAGE = "com.hotspot.sched"
 MIN_SDK = 28
 TARGET_SDK = 35

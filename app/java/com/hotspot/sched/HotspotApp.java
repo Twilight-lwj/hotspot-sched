@@ -15,5 +15,16 @@ public class HotspotApp extends Application {
             System.setProperty("networkaddress.cache.negative.ttl", "0");
         } catch (Throwable ignored) {
         }
+        // 旧版两套定时配置迁移为统一任务，并（在后台线程）恢复闹钟，避免主线程跑 su
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    CardFetcher.migrateTaskConfig(HotspotApp.this);
+                    TaskScheduler.reschedule(HotspotApp.this);
+                } catch (Throwable ignored) {
+                }
+            }
+        }).start();
     }
 }

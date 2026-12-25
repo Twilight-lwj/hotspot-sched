@@ -1,4 +1,6 @@
-# 定时热点（hotspot_sched）
+# 热点管理中枢（hotspot_sched）
+
+> v1.7.0 起由「定时热点」更名为「热点管理中枢」，包名 `com.hotspot.sched` 与签名不变，可直接覆盖安装。
 
 按自定义时间段自动开启 / 关闭 Android 手机热点。无需 App、无需 Xposed，root（Magisk / KernelSU / APatch）即可。
 
@@ -10,7 +12,7 @@
 
 | 形态 | 文件 | 说明 |
 |---|---|---|
-| App 面板（推荐） | `app/发行版/定时热点-1.6.0.apk` | 装到手机上，面板授权 root，自动读取系统热点数据并配置时段 |
+| App 面板（推荐） | `app/发行版/热点管理中枢-1.7.0.apk` | 装到手机上，面板授权 root，自动读取系统热点数据并配置时段 |
 | 纯脚本刷包 | `hotspot_sched_magisk_v1.0.zip` | 不想装 App 时用，手动编辑配置文件 |
 
 ### App 面板
@@ -68,6 +70,12 @@
 - v1.6.0 适配悬浮小横条与黑底图标：
   - 边到边：`MainActivity` 不再给根布局加系统栏内边距，WebView 铺满到手势导航小横条下方，内容从横条下方滚动；把 `systemBars | displayCutout` 的 Insets 通过 `window.__setInsets()` 下发给页面（CSS 变量 `--sat/--sab/--sal/--sar`）。顶栏高度增加状态栏高度，悬浮 Dock 上移「小横条高度 + 8px」，Toast 跟随上移，手势/三键导航与刘海屏横屏都不遮挡；≥600dp 左侧 Rail 同样避开状态栏与底部小横条；IME 弹出时根布局只让出键盘高度。关闭导航栏/状态栏对比度遮罩，Android 10–14 透明条下也不叠灰色半透明蒙层。
   - 图标：改为纯黑底自适应图标（`#000000` 背景 + 白色 Wi-Fi 弧线与圆点前景 + Android 13 单色主题图标），同时生成 mdpi–xxxhdpi 旧式 PNG 兜底；新增 `app/make_icon.py` 可重新生成全部图标资源。版本 1.6.0 / versionCode 10，同签名 `30dd97fc`。
+- v1.7.0 更名「热点管理中枢」+ 已用流量换算 + 定时读取与推送合并 + 新推送格式 + 图标缩小：
+  - 更名：应用名、面板标题、无障碍服务名改为「热点管理中枢」；包名 `com.hotspot.sched` 与签名 `30dd97fc` 不变，可直接覆盖安装。APK 名改为 `热点管理中枢-1.7.0.apk`。
+  - 已用流量：不再依赖系统 `NetworkStatsManager`（真机读不到），改为「已用流量 = 套餐总量 − 剩余流量」（`Logic.parseBytes` / `Logic.usedBytes`，剩余流量取自运营商 App 读取结果）；首页「本月已用」改名「已用流量」，移除「刷新统计」按钮与流量统计授权提示。
+  - 合并定时任务：原「定时自动读取」与「定时推送」两套开关/间隔合并为一张「定时读取与推送」卡片（`task_enabled` / `task_interval`），到点先自动读取话费/流量（仅息屏时执行，亮屏跳过读取）再按钉钉设置推送（未填 Webhook 则只读取）；统一由 `TaskScheduler` / `TaskReceiver` 调度，沿用「仅在热点开启时段内且热点确认已开启后执行、未确认时短周期重查、确认后立即首次执行」的规则；旧版配置启动时自动迁移。
+  - 推送格式改为单行紧凑文本：`12-25-15:00 中国联通剩余流量：55.29G 热点：启用`（关闭时 `热点：关闭`，未知时 `热点：未知`）；流量去掉空格与 B（`55.29 GB` → `55.29G`），运营商紧跟剩余流量；勾选话费/已用时追加 `话费：23.50元` / `已用：4.71G`；去掉 `【定时热点】` 前缀，关键词仍按需前置一行。版本 1.7.0 / versionCode 11。
+  - 图标：黑底大小不变，Wi-Fi 符号整体缩小到 82%（`make_icon.py` 的 `GLYPH_SCALE`），重新生成自适应前景与各密度 PNG。
 - 重启手机后守护由 `service.d` 或 App 的 `BootReceiver` 自动拉起，不依赖 App 常驻。
 
 ### 纯脚本方式
@@ -181,11 +189,9 @@ hotspot_sched/
     │   ├── CardA11yService.java 无障碍服务：读取运营商 App 余量查询/余额查询页（自动读取时点击入口）
     │   ├── CarrierPageParser.java 纯逻辑：运营商 App 页面文本解析（JVM 可测）
     │   ├── AutoReader.java   自动读取编排：root 启动运营商 App → 读取 → 返回/熄屏
-    │   ├── AutoScheduler.java 定时自动读取调度（AlarmManager）
-    │   ├── AutoReceiver.java 自动读取触发（仅息屏执行）
-    │   ├── PushScheduler.java 定时推送调度（AlarmManager）
-    │   ├── PushReceiver.java 推送触发（后台线程刷新 + 发送）
-    │   └── BootReceiver.java 开机兜底拉起守护 + 恢复推送/自动读取定时
+    │   ├── TaskScheduler.java 统一「定时读取并推送」调度（AlarmManager，热点开启时段/状态感知）
+    │   ├── TaskReceiver.java 统一任务触发：自动读取 → 刷新卡信息 → 推送钉钉 → 排下一次
+    │   └── BootReceiver.java 开机兜底拉起守护 + 恢复定时任务
     ├── tests/                LogicTest.java / CarrierPageParserTest.java / DohTest.java / logic.test.js / run_all.sh（App 侧验证）
     ├── assets/
     │   ├── index.html        面板界面（Inkline 墨线设计系统）
@@ -196,9 +202,9 @@ hotspot_sched/
     ├── make_icon.py          生成黑底启动图标（自适应图标 + 各密度 PNG，需 Pillow）
     ├── res/                  资源：自适应图标（mipmap-anydpi-v26 + 黑底前景）、各密度 PNG、xml/card_a11y.xml
     ├── keys/                 本地签名（keystore/pass 不入库）
-    └── 发行版/定时热点-1.6.0.apk
+    └── 发行版/热点管理中枢-1.7.0.apk
 ```
 
-App 侧本机验证：`sh app/tests/run_all.sh`（Java 逻辑 151 项 + 运营商页面解析 41 项 + DoH 报文/主机名匹配 21 项 + JS 19 项 + 配置接入脚本集成 12 项，全部通过；其中含 `DETECT_SH` 真跑 sh 的假 cmd/dumpsys 用例与 Android 13 热点 XML 用例；DoH 解析与 IP 直连已在 JVM 上实网验证通过，未在真机运行）。守护脚本本机测试：`sh test/test_local.sh`（47 项，含 `detect` 子命令 on/off/unknown）。面板边到边布局用无头 Chrome 模拟 Insets（状态栏 28px / 小横条 24px）核验：顶栏高 76px、Dock 距底 32px、底部 8px 处为卡片内容。
+App 侧本机验证：`sh app/tests/run_all.sh`（Java 逻辑 176 项 + 运营商页面解析 41 项 + DoH 报文/主机名匹配 21 项 + JS 19 项 + 配置接入脚本集成 12 项，全部通过；含 1.7.0 新增的流量换算 `parseBytes/usedBytes`、紧凑流量 `pushTraffic`、单行推送 `buildPushLine` 用例；DoH 解析与 IP 直连已在 JVM 上实网验证通过，未在真机运行）。守护脚本本机测试：`sh test/test_local.sh`（47 项，含 `detect` 子命令 on/off/unknown）。面板边到边布局用无头 Chrome 模拟 Insets（状态栏 28px / 小横条 24px）核验：顶栏高 76px、Dock 距底 32px、底部 8px 处为卡片内容。
 
 App 打包：`ANDROID_SDK=<Android SDK 目录> python3 app/build_apk.py`（需 JDK 17 与 build-tools 34+，产物输出到 `app/发行版/`；复用 `app/keys/` 下的 keystore 即可覆盖安装）。图标重新生成：`python3 app/make_icon.py`（需 Pillow）。

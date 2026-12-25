@@ -21,6 +21,10 @@ public class LogicTest {
         }
     }
 
+    private static void eqL(String name, long want, long got) {
+        eq(name, String.valueOf(want), String.valueOf(got));
+    }
+
     private static void chk(String name, boolean ok) {
         eq(name, "true", String.valueOf(ok));
     }
@@ -196,17 +200,52 @@ public class LogicTest {
         eq("clip 截断", "abcde…", Logic.clip("abcde\nfghij", 5));
         eq("clip 压空白", "a b", Logic.clip(" a\n\tb ", 10));
 
-        // ---- 钉钉推送 ----
-        java.util.List<String> lines = new java.util.ArrayList<>();
-        lines.add("运营商：中国移动");
-        lines.add("话费余额：23.50 元");
-        lines.add("");
-        eq("pushContent 基本", "【定时热点】12-24 16:30\n运营商：中国移动\n话费余额：23.50 元",
-                Logic.buildPushContent("12-24 16:30", lines, ""));
-        eq("pushContent 加关键词", "流量提醒\n【定时热点】12-24 16:30\n运营商：中国移动\n话费余额：23.50 元",
-                Logic.buildPushContent("12-24 16:30", lines, "流量提醒"));
-        eq("pushContent 关键词已含不重复", "【定时热点】12-24 16:30\n运营商：中国移动\n话费余额：23.50 元",
-                Logic.buildPushContent("12-24 16:30", lines, "热点"));
+        // ---- 流量换算：已用 = 总量 − 剩余 ----
+        eqL("parseBytes GB", 55L * 1024 * 1024 * 1024, Logic.parseBytes("55 GB"));
+        eqL("parseBytes 小数GB", 59324235776L, Logic.parseBytes("55.25 GB"));
+        eqL("parseBytes 紧凑G", 1024L * 1024 * 1024, Logic.parseBytes("1G"));
+        eqL("parseBytes MB", 512L * 1024 * 1024, Logic.parseBytes("512 MB"));
+        eqL("parseBytes B", 100L, Logic.parseBytes("100 B"));
+        eqL("parseBytes 非法", -1L, Logic.parseBytes("未查询"));
+        eqL("parseBytes 空", -1L, Logic.parseBytes(""));
+        eqL("usedBytes 总量减剩余", 4L * 1024 * 1024 * 1024, Logic.usedBytes(60L * 1024 * 1024 * 1024, "56 GB"));
+        eqL("usedBytes 剩余大于总量归零", 0L, Logic.usedBytes(1024L * 1024 * 1024, "2 GB"));
+        eqL("usedBytes 缺总量", -1L, Logic.usedBytes(-1, "56 GB"));
+        eqL("usedBytes 缺剩余", -1L, Logic.usedBytes(60L * 1024 * 1024 * 1024, ""));
+        eqL("usedBytes 剩余非法", -1L, Logic.usedBytes(60L * 1024 * 1024 * 1024, "未知"));
+        eq("pushTraffic GB", "55.29G", Logic.pushTraffic("55.29 GB"));
+        eq("pushTraffic 已紧凑", "23.45G", Logic.pushTraffic("23.45GB"));
+        eq("pushTraffic MB", "1.0M", Logic.pushTraffic("1.0 MB"));
+        eq("pushTraffic B", "512B", Logic.pushTraffic("512 B"));
+        eq("pushHotLabel 开启", "启用", Logic.pushHotLabel("已开启"));
+        eq("pushHotLabel 关闭", "关闭", Logic.pushHotLabel("未开启"));
+        eq("pushHotLabel 未知", "未知", Logic.pushHotLabel("未知"));
+
+        // ---- 钉钉推送（单行紧凑格式） ----
+        java.util.List<String> extras = new java.util.ArrayList<>();
+        extras.add("热点：启用");
+        eq("pushLine 示例", "12-25-15:00 中国联通剩余流量：55.29G 热点：启用",
+                Logic.buildPushLine("12-25-15:00", "中国联通", "55.29G", extras));
+        eq("pushLine 关闭", "12-25-15:00 中国联通剩余流量：55.29G 热点：关闭",
+                Logic.buildPushLine("12-25-15:00", "中国联通", "55.29G",
+                        java.util.Collections.singletonList("热点：关闭")));
+        eq("pushLine 无运营商", "12-25-15:00 剩余流量：55.29G 热点：启用",
+                Logic.buildPushLine("12-25-15:00", null, "55.29G", extras));
+        eq("pushLine 无流量", "12-25-15:00 中国联通 热点：启用",
+                Logic.buildPushLine("12-25-15:00", "中国联通", null, extras));
+        eq("pushLine 流量加附加项", "12-25-15:00 中国联通剩余流量：55.29G 话费：23.50元 已用：4.71G 热点：启用",
+                Logic.buildPushLine("12-25-15:00", "中国联通", "55.29G",
+                        java.util.Arrays.asList("话费：23.50元", "已用：4.71G", "热点：启用")));
+        // 带话费/已用时不带剩余流量：验证空格分隔
+        eq("pushLine 仅附加项", "12-25-15:00 中国联通 话费：23.50元 已用：4.71G 热点：启用",
+                Logic.buildPushLine("12-25-15:00", "中国联通", null,
+                        java.util.Arrays.asList("话费：23.50元", "已用：4.71G", "热点：启用")));
+        eq("pushContent 基本", "12-25-15:00 中国联通剩余流量：55.29G 热点：启用",
+                Logic.buildPushContent("12-25-15:00 中国联通剩余流量：55.29G 热点：启用", ""));
+        eq("pushContent 加关键词", "流量提醒\n12-25-15:00 中国联通剩余流量：55.29G 热点：启用",
+                Logic.buildPushContent("12-25-15:00 中国联通剩余流量：55.29G 热点：启用", "流量提醒"));
+        eq("pushContent 关键词已含不重复", "12-25-15:00 中国联通剩余流量：55.29G 热点：启用",
+                Logic.buildPushContent("12-25-15:00 中国联通剩余流量：55.29G 热点：启用", "热点"));
         eq("dingTalkSign 测试向量", "hmPWwU%2B7lVdm3ZZz0r9tSfx0L4Q26jWOZr9%2BGs6EZQM%3D",
                 Logic.dingTalkSign(1577262236757L, "this is secret"));
         eq("dingTalkUrl 无加签", "https://oapi.dingtalk.com/robot/send?access_token=abc",

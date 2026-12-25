@@ -21,11 +21,7 @@ public class BootReceiver extends BroadcastReceiver {
             @Override
             public void run() {
                 try {
-                    PushScheduler.reschedule(app);
-                } catch (Throwable ignored) {
-                }
-                try {
-                    AutoScheduler.reschedule(app);
+                    TaskScheduler.reschedule(app);
                 } catch (Throwable ignored) {
                 }
                 MainActivity.exec("if [ -f " + Logic.q("/data/local/hotspot_sched/ctl.sh") + " ]; then "

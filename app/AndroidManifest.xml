@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.hotspot.sched"
-    android:versionCode="10"
-    android:versionName="1.6.0">
+    android:versionCode="11"
+    android:versionName="1.7.0">
 
     <uses-sdk
         android:minSdkVersion="28"
@@ -63,11 +63,7 @@
         </receiver>
 
         <receiver
-            android:name=".PushReceiver"
-            android:exported="false" />
-
-        <receiver
-            android:name=".AutoReceiver"
+            android:name=".TaskReceiver"
             android:exported="false" />
     </application>
 </manifest>

@@ -1,15 +1,11 @@
 package com.hotspot.sched;
 
-import android.app.AppOpsManager;
-import android.app.usage.NetworkStats;
-import android.app.usage.NetworkStatsManager;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.os.Build;
-import android.os.Process;
 import android.telephony.SubscriptionInfo;
 import android.telephony.SubscriptionManager;
 import android.telephony.TelephonyManager;
@@ -50,6 +46,11 @@ final class CardFetcher {
 
     static String fmtTime(long ms) {
         return new SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(new Date(ms));
+    }
+
+    /** 推送正文用的时间：MM-dd-HH:mm（如 12-25-15:00）。 */
+    static String fmtMsgTime(long ms) {
+        return new SimpleDateFormat("MM-dd-HH:mm", Locale.getDefault()).format(new Date(ms));
     }
 
     // ---------------- SIM / 运营商 ----------------
@@ -141,62 +142,9 @@ final class CardFetcher {
         return 0;
     }
 
-    // ---------------- 系统本月已用流量 ----------------
-
-    static boolean statsAllowed(Context ctx) {
-        try {
-            AppOpsManager ao = (AppOpsManager) ctx.getSystemService(Context.APP_OPS_SERVICE);
-            if (ao == null) {
-                return false;
-            }
-            int mode = ao.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS,
-                    Process.myUid(), ctx.getPackageName());
-            return mode == AppOpsManager.MODE_ALLOWED;
-        } catch (Throwable t) {
-            return false;
-        }
-    }
-
-    static long monthUsedBytes(Context ctx) {
-        try {
-            if (!statsAllowed(ctx)) {
-                return -1;
-            }
-            NetworkStatsManager nsm = (NetworkStatsManager) ctx.getSystemService(
-                    Context.NETWORK_STATS_SERVICE);
-            if (nsm == null) {
-                return -1;
-            }
-            TelephonyManager tm = (TelephonyManager) ctx.getSystemService(Context.TELEPHONY_SERVICE);
-            String subId = null;
-            try {
-                if (tm != null) {
-                    subId = tm.getSubscriberId();
-                }
-            } catch (Throwable ignored) {
-            }
-            Calendar cal = Calendar.getInstance();
-            cal.set(Calendar.DAY_OF_MONTH, 1);
-            cal.set(Calendar.HOUR_OF_DAY, 0);
-            cal.set(Calendar.MINUTE, 0);
-            cal.set(Calendar.SECOND, 0);
-            cal.set(Calendar.MILLISECOND, 0);
-            long start = cal.getTimeInMillis();
-            long end = System.currentTimeMillis();
-            NetworkStats.Bucket b = nsm.querySummaryForDevice(
-                    ConnectivityManager.TYPE_MOBILE, subId, start, end);
-            if (b == null) {
-                return -1;
-            }
-            return b.getRxBytes() + b.getTxBytes();
-        } catch (Throwable t) {
-            return -1;
-        }
-    }
-
     // ---------------- 刷新 + 快照 ----------------
 
-    /** 刷新运营商 / 本月已用流量，并保存所选 SIM；话费与剩余流量由无障碍读取运营商 App 得到。 */
+    /** 刷新运营商并保存所选 SIM；话费与剩余流量由无障碍读取运营商 App 得到，已用流量 = 总量 − 剩余。 */
     static synchronized JSONObject refreshCard(Context ctx, int subId, boolean persistSub) {
         JSONObject res = new JSONObject();
         try {
@@ -210,7 +158,6 @@ final class CardFetcher {
                 subId = defaultSubId();
             }
             String carrier = carrierForSub(ctx, subId, sims);
-            long used = monthUsedBytes(ctx);
             SharedPreferences.Editor ed = p.edit();
             if (persistSub) {
                 if (reqSub > 0) {
@@ -222,12 +169,9 @@ final class CardFetcher {
             if (!carrier.isEmpty()) {
                 ed.putString("card_carrier", carrier);
             }
-            if (used >= 0) {
-                ed.putLong("card_used", used);
-            }
             ed.apply();
             res.put("ok", true);
-            res.put("msg", used >= 0 ? "已刷新本月已用流量" : "已刷新（流量统计未授权，本月已用不可用）");
+            res.put("msg", "已刷新运营商信息");
             res.put("card", snapshot(ctx));
             res.put("auto", autoConfig(ctx));
         } catch (Exception e) {
@@ -256,7 +200,8 @@ final class CardFetcher {
             o.put("balanceRaw", str(p, "card_balance_raw", ""));
             o.put("data", str(p, "card_data", ""));
             o.put("dataRaw", str(p, "card_data_raw", ""));
-            long used = p.getLong("card_used", -1);
+            long total = p.getLong("a11y_total", -1);
+            long used = Logic.usedBytes(total, str(p, "card_data", ""));
             o.put("used", used >= 0 ? Logic.formatBytes(used) : "");
             o.put("usedBytes", used);
             long ts = p.getLong("card_ts", 0);
@@ -267,9 +212,7 @@ final class CardFetcher {
             o.put("source", str(p, "card_source", ""));
             o.put("a11yOn", p.getBoolean("a11y_connected", false));
             o.put("a11yMsg", str(p, "a11y_msg", ""));
-            long total = p.getLong("a11y_total", -1);
             o.put("dataTotal", total >= 0 ? Logic.formatBytes(total) : "");
-            o.put("canStats", statsAllowed(ctx));
         } catch (Throwable t) {
             try {
                 o.put("error", t.toString());
@@ -279,14 +222,39 @@ final class CardFetcher {
         return o;
     }
 
-    // ---------------- 自动读取配置 ----------------
+    // ---------------- 自动读取与推送的统一任务配置 ----------------
+
+    /** 旧版「自动读取 + 定时推送」两套配置迁移为统一任务：开关取或，间隔优先取推送间隔。 */
+    static void migrateTaskConfig(Context ctx) {
+        try {
+            SharedPreferences p = prefs(ctx);
+            if (p.getBoolean("task_migrated", false)) {
+                return;
+            }
+            boolean pushOn = p.getBoolean("push_enabled", false);
+            boolean autoOn = p.getBoolean("auto_read", false);
+            int iv = pushOn ? p.getInt("push_interval", 60) : p.getInt("auto_interval", 30);
+            if (iv < 1 || iv > 1440) {
+                iv = 30;
+            }
+            p.edit().putBoolean("task_enabled", autoOn || pushOn)
+                    .putInt("task_interval", iv)
+                    .putBoolean("task_migrated", true).apply();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    static boolean hasWebhook(Context ctx) {
+        String wh = str(prefs(ctx), "push_webhook", "");
+        return wh.startsWith("http://") || wh.startsWith("https://");
+    }
 
     static JSONObject autoConfig(Context ctx) {
         JSONObject o = new JSONObject();
         try {
             SharedPreferences p = prefs(ctx);
-            o.put("enabled", p.getBoolean("auto_read", false));
-            o.put("interval", p.getInt("auto_interval", 30));
+            o.put("enabled", p.getBoolean("task_enabled", false));
+            o.put("interval", p.getInt("task_interval", 30));
             o.put("wake", p.getBoolean("auto_wake", true));
             o.put("last", str(p, "auto_last", ""));
             o.put("lastOk", p.getBoolean("auto_last_ok", false));
@@ -314,22 +282,23 @@ final class CardFetcher {
             boolean wake = req.optBoolean("wake", true);
             int subId = req.optInt("subId", 0);
             SharedPreferences.Editor ed = prefs(ctx).edit();
-            ed.putBoolean("auto_read", enabled);
-            ed.putInt("auto_interval", interval);
+            ed.putBoolean("task_enabled", enabled);
+            ed.putInt("task_interval", interval);
             ed.putBoolean("auto_wake", wake);
+            ed.putBoolean("task_migrated", true);
             if (subId > 0) {
                 ed.putInt("sim_sub_id", subId);
             } else {
                 ed.remove("sim_sub_id");
             }
             ed.apply();
-            AutoScheduler.reschedule(ctx);
+            TaskScheduler.reschedule(ctx);
             try {
                 refreshCard(ctx, subId > 0 ? subId : 0, true);
             } catch (Throwable ignored) {
             }
             res.put("ok", true);
-            res.put("msg", enabled ? ("已保存，每 " + interval + " 分钟自动读取一次") : "已保存，自动读取已关闭");
+            res.put("msg", enabled ? ("已保存，每 " + interval + " 分钟自动读取并推送一次") : "已保存，定时读取与推送已关闭");
             res.put("auto", autoConfig(ctx));
             res.put("card", snapshot(ctx));
         } catch (Exception e) {
@@ -376,11 +345,9 @@ final class CardFetcher {
         JSONObject o = new JSONObject();
         try {
             SharedPreferences p = prefs(ctx);
-            o.put("enabled", p.getBoolean("push_enabled", false));
             o.put("webhook", str(p, "push_webhook", ""));
             o.put("secret", str(p, "push_secret", ""));
             o.put("keyword", str(p, "push_keyword", ""));
-            o.put("interval", p.getInt("push_interval", 60));
             o.put("items", str(p, "push_items", "carrier,balance,data,used,hotspot"));
             o.put("last", str(p, "push_last", ""));
             o.put("lastOk", p.getBoolean("push_last_ok", false));
@@ -400,30 +367,19 @@ final class CardFetcher {
         JSONObject res = new JSONObject();
         try {
             String webhook = Logic.clean(req.optString("webhook", ""));
-            int interval = req.optInt("interval", 60);
-            boolean enabled = req.optBoolean("enabled", false);
-            if (interval < 1) {
-                interval = 1;
-            }
-            if (interval > 1440) {
-                interval = 1440;
-            }
-            if (enabled && !(webhook.startsWith("http://") || webhook.startsWith("https://"))) {
+            if (!webhook.isEmpty() && !(webhook.startsWith("http://") || webhook.startsWith("https://"))) {
                 res.put("ok", false);
                 res.put("msg", "Webhook 地址需以 https:// 开头");
                 return res;
             }
             SharedPreferences.Editor ed = prefs(ctx).edit();
-            ed.putBoolean("push_enabled", enabled);
             ed.putString("push_webhook", webhook);
             ed.putString("push_secret", Logic.clean(req.optString("secret", "")));
             ed.putString("push_keyword", Logic.clean(req.optString("keyword", "")));
-            ed.putInt("push_interval", interval);
             ed.putString("push_items", Logic.clean(req.optString("items", "")));
             ed.apply();
-            PushScheduler.reschedule(ctx);
             res.put("ok", true);
-            res.put("msg", enabled ? ("已保存，热点确认开启后每 " + interval + " 分钟推送一次（仅开启时段内）") : "已保存，定时推送已关闭");
+            res.put("msg", "已保存推送设置");
             res.put("push", pushConfig(ctx));
         } catch (Exception e) {
             try {
@@ -486,7 +442,7 @@ final class CardFetcher {
                 res.put("push", pushConfig(ctx));
                 return res;
             }
-            // 定时推送前确认热点确实已开启；未确认就跳过，由 PushScheduler 短周期重查，
+            // 定时推送前确认热点确实已开启；未确认就跳过，由 TaskScheduler 短周期重查，
             // 确认开启后再发出首次推送（手动「立即推送」不受限）
             String hs = hotspotState(ctx);
             if (!manual && !"已开启".equals(hs)) {
@@ -503,7 +459,7 @@ final class CardFetcher {
             }
             long ts = p.getLong("card_ts", 0);
             if (refresh && System.currentTimeMillis() - ts > STALE_MS) {
-                if (p.getBoolean("auto_read", false)) {
+                if (p.getBoolean("task_enabled", false)) {
                     try {
                         AutoReader.runSync(ctx, manual);
                     } catch (Throwable ignored) {
@@ -521,33 +477,29 @@ final class CardFetcher {
             String balanceRaw = str(p, "card_balance_raw", "");
             String data = str(p, "card_data", "");
             String dataRaw = str(p, "card_data_raw", "");
-            long used = p.getLong("card_used", -1);
-            List<String> lines = new ArrayList<>();
-            if (items.contains("carrier")) {
-                lines.add("运营商：" + (carrier.isEmpty() ? "未知" : carrier));
-            }
-            if (items.contains("balance")) {
-                String v = !balance.isEmpty() ? balance + " 元"
-                        : (balanceRaw.isEmpty() ? "未查询" : Logic.clip(balanceRaw, 120));
-                lines.add("话费余额：" + v);
-            }
+            long total = p.getLong("a11y_total", -1);
+            long used = Logic.usedBytes(total, data);
+            // 单行紧凑格式：12-25-15:00 中国联通剩余流量：55.29G 热点：启用
+            String carrierPart = items.contains("carrier") ? (carrier.isEmpty() ? "未知" : carrier) : null;
+            String dataPart = null;
             if (items.contains("data")) {
-                String v = !data.isEmpty() ? data
+                dataPart = !data.isEmpty() ? Logic.pushTraffic(data)
                         : (dataRaw.isEmpty() ? "未查询" : Logic.clip(dataRaw, 120));
-                lines.add("剩余流量：" + v);
+            }
+            List<String> extras = new ArrayList<>();
+            if (items.contains("balance")) {
+                String v = !balance.isEmpty() ? balance + "元"
+                        : (balanceRaw.isEmpty() ? "未查询" : Logic.clip(balanceRaw, 120));
+                extras.add("话费：" + v);
             }
             if (items.contains("used")) {
-                lines.add("本月已用：" + (used >= 0 ? Logic.formatBytes(used) : "未统计"));
+                extras.add("已用：" + (used >= 0 ? Logic.pushTraffic(Logic.formatBytes(used)) : "未知"));
             }
             if (items.contains("hotspot")) {
-                lines.add("热点：" + hs);
+                extras.add("热点：" + Logic.pushHotLabel(hs));
             }
-            // 标题带热点状态：定时推送只在开启时段内发出，明确说明热点已开启
-            String title = fmtTime(System.currentTimeMillis());
-            if ("已开启".equals(hs) || "未开启".equals(hs)) {
-                title = title + " · 热点" + hs;
-            }
-            String content = Logic.buildPushContent(title, lines, str(p, "push_keyword", ""));
+            String line = Logic.buildPushLine(fmtMsgTime(System.currentTimeMillis()), carrierPart, dataPart, extras);
+            String content = Logic.buildPushContent(line, str(p, "push_keyword", ""));
             JSONObject post = dingPost(ctx, webhook, str(p, "push_secret", ""), content);
             boolean ok = post.optBoolean("ok", false);
             String last = fmtTime(System.currentTimeMillis())

@@ -499,7 +499,7 @@ final class Logic {
     static String buildConf(String ssid, String pass, String band, String slots,
                             boolean dataEnable, boolean disableWifi, boolean forceOff) {
         StringBuilder c = new StringBuilder();
-        c.append("# 由 定时热点 App 面板生成\n");
+        c.append("# 由 热点管理中枢 App 面板生成\n");
         c.append("SSID=").append(clean(ssid)).append('\n');
         c.append("PASS=").append(clean(pass)).append('\n');
         c.append("BAND=").append(clean(band)).append('\n');
@@ -858,20 +858,112 @@ final class Logic {
         return String.format(Locale.ROOT, "%.2f TB", d);
     }
 
-    // ---------------- 钉钉推送 ----------------
+    // ---------------- 流量换算与推送文案 ----------------
 
-    /** 生成钉钉推送正文；keyword 非空且正文未包含时自动加在最前面。 */
-    static String buildPushContent(String timeText, List<String> lines, String keyword) {
-        StringBuilder sb = new StringBuilder();
-        sb.append("【定时热点】").append(timeText == null ? "" : timeText);
-        if (lines != null) {
-            for (String l : lines) {
-                if (l != null && !l.isEmpty()) {
-                    sb.append('\n').append(l);
+    /** 解析流量文本（如 "55.29 GB" / "1.2G" / "500 MB" / "100 B"）为字节数，失败返回 -1。 */
+    static long parseBytes(String text) {
+        if (text == null) {
+            return -1;
+        }
+        String t = text.trim().toUpperCase(Locale.ROOT);
+        if (t.isEmpty()) {
+            return -1;
+        }
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("^([0-9]+(?:\\.[0-9]+)?)\\s*(TB|GB|MB|KB|B|T|G|M|K)$").matcher(t);
+        if (!m.matches()) {
+            return -1;
+        }
+        double v;
+        try {
+            v = Double.parseDouble(m.group(1));
+        } catch (Exception e) {
+            return -1;
+        }
+        String u = m.group(2);
+        double mul;
+        if (u.equals("TB") || u.equals("T")) {
+            mul = 1024.0 * 1024 * 1024 * 1024;
+        } else if (u.equals("GB") || u.equals("G")) {
+            mul = 1024.0 * 1024 * 1024;
+        } else if (u.equals("MB") || u.equals("M")) {
+            mul = 1024.0 * 1024;
+        } else if (u.equals("KB") || u.equals("K")) {
+            mul = 1024.0;
+        } else {
+            mul = 1.0;
+        }
+        return Math.round(v * mul);
+    }
+
+    /** 已用流量 = 套餐总量 − 剩余流量；任一缺失或非法返回 -1，结果小于 0 按 0 处理。 */
+    static long usedBytes(long totalBytes, String remaining) {
+        if (totalBytes <= 0) {
+            return -1;
+        }
+        long rem = parseBytes(remaining);
+        if (rem < 0) {
+            return -1;
+        }
+        long used = totalBytes - rem;
+        return used < 0 ? 0 : used;
+    }
+
+    /** 推送用的紧凑流量文本："55.29 GB" → "55.29G"，"512 B" → "512B"。 */
+    static String pushTraffic(String text) {
+        if (text == null) {
+            return "";
+        }
+        String t = text.replaceAll("\\s+", "");
+        if (t.length() > 1 && t.endsWith("B")) {
+            char c = t.charAt(t.length() - 2);
+            if (c == 'K' || c == 'M' || c == 'G' || c == 'T') {
+                t = t.substring(0, t.length() - 1);
+            }
+        }
+        return t;
+    }
+
+    /** 推送里的热点状态：已开启 → 启用，未开启 → 关闭，其他 → 未知。 */
+    static String pushHotLabel(String hs) {
+        if ("已开启".equals(hs) || "on".equals(hs)) {
+            return "启用";
+        }
+        if ("未开启".equals(hs) || "off".equals(hs)) {
+            return "关闭";
+        }
+        return "未知";
+    }
+
+    /**
+     * 生成单行推送正文：时间 + 运营商（紧跟剩余流量，无空格）+ 其余项空格分隔。
+     * 例：12-25-15:00 中国联通剩余流量：55.29G 热点：启用
+     */
+    static String buildPushLine(String timeText, String carrier, String data, List<String> extras) {
+        StringBuilder sb = new StringBuilder(timeText == null ? "" : timeText);
+        boolean hasCarrier = carrier != null && !carrier.isEmpty();
+        if (hasCarrier) {
+            sb.append(' ').append(carrier);
+        }
+        if (data != null && !data.isEmpty()) {
+            if (!hasCarrier) {
+                sb.append(' ');
+            }
+            sb.append("剩余流量：").append(data);
+        }
+        if (extras != null) {
+            for (String x : extras) {
+                if (x != null && !x.isEmpty()) {
+                    sb.append(' ').append(x);
                 }
             }
         }
-        String content = sb.toString();
+        return sb.toString();
+    }
+
+    /** 生成钉钉推送正文；keyword 非空且正文未包含时自动加在最前面。 */
+    static String buildPushContent(String line, String keyword) {
+        String content = line == null ? "" : line;
         String kw = keyword == null ? "" : keyword.trim();
         if (!kw.isEmpty() && !content.contains(kw)) {
             content = kw + "\n" + content;

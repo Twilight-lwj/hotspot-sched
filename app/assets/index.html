@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>定时热点</title>
+<title>热点管理中枢</title>
 <link rel="stylesheet" href="tokens/tokens.css">
 <script>
 (function () {
@@ -360,7 +360,7 @@ button,input,select{font-family:inherit}
 </head>
 <body>
 <header class="topbar">
-  <h1 id="title" class="ink-title-page">定时热点</h1>
+  <h1 id="title" class="ink-title-page">热点管理中枢</h1>
   <button id="rootPill" class="root-act" data-state="wait" type="button">Root 检测中…</button>
 </header>
 
@@ -390,17 +390,14 @@ button,input,select{font-family:inherit}
       <div class="kv"><span>运营商</span><b id="cCarrier">—</b></div>
       <div class="kv"><span>话费余额</span><b id="cBalance">—</b></div>
       <div class="kv"><span>剩余流量</span><b id="cData">—</b></div>
-      <div class="kv"><span>本月已用</span><b id="cUsed">—</b></div>
+      <div class="kv"><span>已用流量</span><b id="cUsed">—</b></div>
       <div class="kv"><span>套餐总量</span><b id="cTotal">—</b></div>
       <div class="kv"><span>数据来源</span><b id="cSource">—</b></div>
     </div>
     <p class="ink-caption mute note" id="cHomeMsg"></p>
-    <div class="btn-row">
-      <button id="readNow" class="btn pri" type="button">立即读取</button>
-      <button id="refreshStats" class="btn sec" type="button">刷新统计</button>
-    </div>
+    <button id="readNow" class="btn pri block" type="button">立即读取</button>
     <button id="openCarrierHome" class="linkbtn block" type="button">手动打开运营商 App 读取</button>
-    <p class="ink-caption mute note">「立即读取」会自动打开运营商 App，读取「余量查询 / 余额查询」页后返回；若被系统拦截，可手动打开 App 进入查询页停留 1–2 秒。</p>
+    <p class="ink-caption mute note">「立即读取」会自动打开运营商 App，读取「余量查询 / 余额查询」页后返回；若被系统拦截，可手动打开 App 进入查询页停留 1–2 秒。已用流量 = 套餐总量 − 剩余流量。</p>
   </section>
     </div>
     <div class="col">
@@ -476,45 +473,39 @@ button,input,select{font-family:inherit}
     <div class="col">
 
   <section class="card col2">
-    <div class="card-head"><h2 class="ink-title-section">卡信息与自动读取</h2></div>
+    <div class="card-head"><h2 class="ink-title-section">定时读取与推送</h2></div>
     <div class="rows">
-      <label class="sw"><span>定时自动读取（息屏也尝试）</span><input type="checkbox" id="aEnabled"></label>
+      <label class="sw"><span>启用定时读取并推送</span><input type="checkbox" id="tEnabled"></label>
     </div>
-    <label class="field"><span>自动读取间隔（分钟，1–1440）</span>
-      <input id="aInterval" type="number" min="1" max="1440" inputmode="numeric" placeholder="30"></label>
+    <label class="field"><span>执行间隔（分钟，1–1440，仅热点开启时段内生效）</span>
+      <input id="tInterval" type="number" min="1" max="1440" inputmode="numeric" placeholder="30"></label>
     <div class="rows">
       <label class="sw"><span>息屏时允许点亮屏幕完成读取</span><input type="checkbox" id="aWake"></label>
     </div>
     <label class="field"><span>SIM 卡</span>
       <select id="cSim"></select></label>
-    <p class="ink-caption mute note" id="cPerm"></p>
     <p class="ink-caption mute note" id="cA11y"></p>
     <p class="ink-caption mute note" id="aMsg">尚未自动读取</p>
-    <button id="autoSave" class="btn sec block" type="button">保存自动读取设置</button>
+    <button id="autoSave" class="btn sec block" type="button">保存定时设置</button>
     <div class="btn-row">
       <button id="a11yFix" class="btn sec" type="button">重试读取服务</button>
       <button id="openCarrier" class="btn sec" type="button">打开运营商 App</button>
     </div>
-    <p class="ink-caption mute note">自动读取通过 Root 打开运营商 App，由无障碍服务读取「余量查询 / 余额查询」页并自动点击入口。息屏时先尝试不亮屏读取，失败再点亮屏幕并尝试解锁（无密码锁屏可自动去除，有密码锁屏会被挡住）。</p>
+    <p class="ink-caption mute note">到点先自动读取话费/流量，再按下方推送设置发送钉钉（未填 Webhook 则只读取）。自动读取通过 Root 打开运营商 App，由无障碍服务读取「余量查询 / 余额查询」页并自动点击入口：息屏时先尝试不亮屏读取，失败再点亮屏幕并尝试解锁（无密码锁屏可自动去除，有密码锁屏会被挡住）；亮屏时跳过读取，直接用上次数据推送。仅在热点开启时段内且热点确认已开启后执行。</p>
   </section>
 
   <section class="card col2">
     <div class="card-head"><h2 class="ink-title-section">钉钉推送</h2></div>
-    <div class="rows">
-      <label class="sw"><span>启用定时推送</span><input type="checkbox" id="pEnabled"></label>
-    </div>
-    <label class="field"><span>机器人 Webhook</span>
+    <label class="field"><span>机器人 Webhook（填写后定时任务才会推送）</span>
       <input id="pWebhook" placeholder="https://oapi.dingtalk.com/robot/send?access_token=..." autocomplete="off" spellcheck="false"></label>
     <label class="field"><span>加签密钥（可选，SEC 开头）</span>
       <input id="pSecret" placeholder="留空表示未开启加签" autocomplete="off" spellcheck="false"></label>
     <label class="field"><span>自定义关键词（可选，自动加在消息开头）</span>
       <input id="pKeyword" placeholder="机器人安全设置里的关键词" autocomplete="off" spellcheck="false"></label>
-    <label class="field"><span>推送间隔（分钟，仅开启时段内生效，1–1440）</span>
-      <input id="pInterval" type="number" min="1" max="1440" inputmode="numeric" placeholder="60"></label>
     <div class="rows">
       <label class="sw"><span>推送话费余额</span><input type="checkbox" id="pBalance"></label>
       <label class="sw"><span>推送剩余流量</span><input type="checkbox" id="pData"></label>
-      <label class="sw"><span>推送本月已用</span><input type="checkbox" id="pUsed"></label>
+      <label class="sw"><span>推送已用流量（总量−剩余）</span><input type="checkbox" id="pUsed"></label>
       <label class="sw"><span>推送运营商</span><input type="checkbox" id="pCarrier"></label>
       <label class="sw"><span>推送热点状态</span><input type="checkbox" id="pHotspot"></label>
     </div>
@@ -650,7 +641,7 @@ button,input,select{font-family:inherit}
     var st = page === 'settings';
     $('pageHome').hidden = st;
     $('pageSettings').hidden = !st;
-    $('title').textContent = st ? '设置' : '定时热点';
+    $('title').textContent = st ? '设置' : '热点管理中枢';
     $('tabHome').setAttribute('aria-selected', st ? 'false' : 'true');
     $('tabSettings').setAttribute('aria-selected', st ? 'true' : 'false');
     $('tabHome').tabIndex = st ? -1 : 0;
@@ -752,13 +743,9 @@ button,input,select{font-family:inherit}
     $('cTsTop').textContent = card.tsText ? ('更新 ' + card.tsText) : '未查询';
     renderSimSelect(card);
     var st = [];
-    st.push(card.canStats ? '流量统计已就绪' : '流量统计未授权');
     st.push(card.a11yOn ? '读取服务已连接' : '读取服务未连接');
     if (card.a11yMsg) st.push(card.a11yMsg);
     $('cHomeMsg').textContent = st.join('；');
-    $('cPerm').textContent = card.canStats
-      ? '流量统计权限已就绪（本月已用可用）'
-      : '流量统计未授权（本月已用不可用，点顶栏 Root 重新授权）';
     var a = card.a11yOn
       ? '读取服务：已连接'
       : '读取服务：未连接（点「重试读取服务」或顶栏 Root 重新授权）';
@@ -769,8 +756,8 @@ button,input,select{font-family:inherit}
   function renderAuto(a, force) {
     a = a || {};
     if (force || !autoDirty) {
-      $('aEnabled').checked = !!a.enabled;
-      $('aInterval').value = a.interval || 30;
+      $('tEnabled').checked = !!a.enabled;
+      $('tInterval').value = a.interval || 30;
       $('aWake').checked = a.wake !== false;
       autoDirty = false;
     }
@@ -779,11 +766,9 @@ button,input,select{font-family:inherit}
 
   function renderPush(p) {
     p = p || {};
-    $('pEnabled').checked = !!p.enabled;
     $('pWebhook').value = p.webhook || '';
     $('pSecret').value = p.secret || '';
     $('pKeyword').value = p.keyword || '';
-    $('pInterval').value = p.interval || 60;
     var items = String(p.items || 'carrier,balance,data,used,hotspot').split(',');
     $('pBalance').checked = items.indexOf('balance') >= 0;
     $('pData').checked = items.indexOf('data') >= 0;
@@ -791,8 +776,8 @@ button,input,select{font-family:inherit}
     $('pCarrier').checked = items.indexOf('carrier') >= 0;
     $('pHotspot').checked = items.indexOf('hotspot') >= 0;
     var sl = p.slots ? ('（' + p.slots + '）') : '';
-    $('pWindow').textContent = '定时推送只在热点开启时段' + sl + '内、且热点确认已开启后发送；'
-      + '热点未开启或不在时段时自动跳过并等待，确认开启后发出首次推送，之后按间隔推送'
+    $('pWindow').textContent = '定时读取并推送只在热点开启时段' + sl + '内、且热点确认已开启后执行；'
+      + '到点先自动读取话费/流量再推送，热点未开启或不在时段时自动等待，确认开启后立即首次执行，之后按上方执行间隔'
       + (p.inSlot === false ? '（当前不在开启时段）' : '')
       + '；手动「立即推送」不受限制';
     $('pLast').textContent = p.last ? ('上次推送：' + p.last) : '尚未推送';
@@ -976,14 +961,6 @@ button,input,select{font-family:inherit}
       toast(r.msg || (r.ok ? '读取成功' : '读取失败'));
     });
   });
-  $('refreshStats').addEventListener('click', function () {
-    task('正在刷新本月已用流量…', function () {
-      var r = bridge('refreshCard', '{}');
-      if (r.card) { S.card = r.card; renderCard(r.card); }
-      if (r.auto) { S.auto = r.auto; renderAuto(r.auto, false); }
-      toast(r.msg || (r.ok ? '已刷新' : '刷新失败'));
-    });
-  });
   $('openCarrierHome').addEventListener('click', function () {
     task('正在打开运营商 App…', function () {
       var r = bridge('openCarrier');
@@ -1000,15 +977,15 @@ button,input,select{font-family:inherit}
     doProbe('正在重新授权读取服务…');
   });
   $('autoSave').addEventListener('click', function () {
-    var iv = parseInt($('aInterval').value, 10);
-    if (!iv || iv < 1 || iv > 1440) { toast('自动读取间隔需为 1–1440 分钟'); return; }
+    var iv = parseInt($('tInterval').value, 10);
+    if (!iv || iv < 1 || iv > 1440) { toast('执行间隔需为 1–1440 分钟'); return; }
     var req = {
-      enabled: $('aEnabled').checked,
+      enabled: $('tEnabled').checked,
       interval: iv,
       wake: $('aWake').checked,
       subId: parseInt($('cSim').value, 10) || 0
     };
-    task('正在保存自动读取设置…', function () {
+    task('正在保存定时设置…', function () {
       var r = bridge('saveAuto', JSON.stringify(req));
       if (r.auto) { S.auto = r.auto; renderAuto(r.auto, true); }
       if (r.card) { S.card = r.card; renderCard(r.card); }
@@ -1026,18 +1003,13 @@ button,input,select{font-family:inherit}
     return arr.join(',');
   }
   $('pSave').addEventListener('click', function () {
-    var iv = parseInt($('pInterval').value, 10);
-    if (!iv || iv < 1 || iv > 1440) { toast('推送间隔需为 1–1440 分钟'); return; }
-    if ($('pEnabled').checked && !/^https?:\/\//.test($('pWebhook').value.trim())) {
-      toast('请填写钉钉机器人 Webhook 地址'); return;
-    }
+    var wh = $('pWebhook').value.trim();
+    if (wh && !/^https?:\/\//.test(wh)) { toast('Webhook 地址需以 https:// 开头'); return; }
     if (!pushItems()) { toast('至少勾选一项推送内容'); return; }
     var req = {
-      enabled: $('pEnabled').checked,
-      webhook: $('pWebhook').value.trim(),
+      webhook: wh,
       secret: $('pSecret').value.trim(),
       keyword: $('pKeyword').value.trim(),
-      interval: iv,
       items: pushItems()
     };
     task('正在保存推送设置…', function () {
@@ -1067,7 +1039,7 @@ button,input,select{font-family:inherit}
     el.addEventListener('input', function () { dirty = true; });
     el.addEventListener('change', function () { dirty = true; });
   });
-  ['aEnabled', 'aInterval', 'aWake', 'cSim'].forEach(function (id) {
+  ['tEnabled', 'tInterval', 'aWake', 'cSim'].forEach(function (id) {
     var el = $(id);
     el.addEventListener('input', function () { autoDirty = true; });
     el.addEventListener('change', function () { autoDirty = true; });

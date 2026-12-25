@@ -23,6 +23,8 @@ RADII = (13.0, 26.0, 39.0)     # 三条弧线半径
 A0, A1 = 230.0, 310.0          # 弧线起止角（PIL：3 点钟为 0°，顺时针）
 STROKE = 6.0
 DOT_CX, DOT_CY, DOT_R = 54.0, 78.0, 5.6
+GLYPH_SCALE = 0.82            # 符号缩放（底色不变，仅把 Wi-Fi 符号改小）
+GLYPH_CX, GLYPH_CY = 54.0, 56.8
 
 DENSITIES = {
     "mdpi": 48,
@@ -37,11 +39,19 @@ def fmt(v):
     return ("%.2f" % v).rstrip("0").rstrip(".")
 
 
+def gx(x):
+    return (x - GLYPH_CX) * GLYPH_SCALE + GLYPH_CX
+
+
+def gy(y):
+    return (y - GLYPH_CY) * GLYPH_SCALE + GLYPH_CY
+
+
 def arc_points(r):
-    x0 = CX + r * math.cos(math.radians(A0))
-    y0 = CY + r * math.sin(math.radians(A0))
-    x1 = CX + r * math.cos(math.radians(A1))
-    y1 = CY + r * math.sin(math.radians(A1))
+    x0 = gx(CX + r * math.cos(math.radians(A0)))
+    y0 = gy(CY + r * math.sin(math.radians(A0)))
+    x1 = gx(CX + r * math.cos(math.radians(A1)))
+    y1 = gy(CY + r * math.sin(math.radians(A1)))
     return x0, y0, x1, y1
 
 
@@ -49,15 +59,17 @@ def write_vector():
     paths = []
     for r in RADII:
         x0, y0, x1, y1 = arc_points(r)
+        rr = r * GLYPH_SCALE
         paths.append(
             '    <path android:strokeColor="#FFFFFF" android:strokeWidth="%s"\n'
             '        android:strokeLineCap="round"\n'
             '        android:pathData="M%s,%s A%s,%s 0 0 1 %s,%s" />' % (
-                fmt(STROKE), fmt(x0), fmt(y0), fmt(r), fmt(r), fmt(x1), fmt(y1)))
+                fmt(STROKE * GLYPH_SCALE), fmt(x0), fmt(y0), fmt(rr), fmt(rr), fmt(x1), fmt(y1)))
+    dr = DOT_R * GLYPH_SCALE
     paths.append(
         '    <path android:fillColor="#FFFFFF" android:pathData="M%s,%s m-%s,0 a%s,%s 0 1,0 %s,0 a%s,%s 0 1,0 -%s,0" />' % (
-            fmt(DOT_CX), fmt(DOT_CY), fmt(DOT_R), fmt(DOT_R), fmt(DOT_R),
-            fmt(DOT_R * 2), fmt(DOT_R), fmt(DOT_R), fmt(DOT_R * 2)))
+            fmt(gx(DOT_CX)), fmt(gy(DOT_CY)), fmt(dr), fmt(dr), fmt(dr),
+            fmt(dr * 2), fmt(dr), fmt(dr), fmt(dr * 2)))
     xml = ('<?xml version="1.0" encoding="utf-8"?>\n'
            '<vector xmlns:android="http://schemas.android.com/apk/res/android"\n'
            '    android:width="108dp"\n'
@@ -100,8 +112,8 @@ def render_png(size):
     radius = W * 0.22
     dr.rounded_rectangle([0, 0, W - 1, W - 1], radius=radius, fill=(0, 0, 0, 255))
 
-    scale = 1.28
-    ccx, ccy = 54.0, 56.8
+    scale = 1.28 * GLYPH_SCALE
+    ccx, ccy = GLYPH_CX, GLYPH_CY
     u = W / DESIGN
 
     def tx(x):
