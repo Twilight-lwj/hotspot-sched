@@ -1,0 +1,41 @@
+#!/bin/sh
+# 桩命令: 模拟 cmd wifi
+S="$HOTSPOT_HOME/stub_state"
+M="$HOTSPOT_HOME/status_mode"
+mode=normal
+[ -f "$M" ] && mode=$(cat "$M")
+case "$1 $2" in
+  "wifi status")
+    if [ "$mode" = unknown ]; then
+      echo "Wi-Fi is enabled"
+      exit 0
+    fi
+    if [ -f "$S" ] && [ "$(cat "$S")" = on ]; then
+      echo "SoftAp is started"
+    else
+      echo "SoftAp is stopped"
+    fi
+    ;;
+  "wifi start-softap")
+    echo "cmd $*" >> "$HOTSPOT_HOME/calls"
+    if [ -f "$HOTSPOT_HOME/fail_start" ]; then
+      echo "SecurityException: not allowed"
+      exit 1
+    fi
+    echo on > "$S"
+    echo "onStateChanged with state: 11 failure reason: 0"
+    echo "onCapabilityChanged SupportedFeatures=111 MaximumSupportedClientNumber=16"
+    echo "onStateChanged with state: 13 failure reason: 0"
+    echo "SAP is enabled successfully"
+    ;;
+  "wifi stop-softap")
+    echo "cmd $*" >> "$HOTSPOT_HOME/calls"
+    echo off > "$S"
+    echo "onStateChanged with state: 11 failure reason: 0"
+    echo "SAP is disabled"
+    ;;
+  *)
+    echo "unknown command: $*"
+    exit 1
+    ;;
+esac

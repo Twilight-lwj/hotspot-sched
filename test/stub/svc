@@ -1,0 +1,3 @@
+#!/bin/sh
+echo "svc $*" >> "$HOTSPOT_HOME/calls" 2>/dev/null
+exit 0

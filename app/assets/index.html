@@ -1,0 +1,1094 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>定时热点</title>
+<link rel="stylesheet" href="tokens/tokens.css">
+<script>
+(function () {
+  try {
+    var t = localStorage.getItem('hs_theme');
+    if (t === 'light' || t === 'dark' || t === 'auto') {
+      document.documentElement.setAttribute('data-theme', t);
+    }
+  } catch (e) {}
+  // 原生层下发系统栏/刘海尺寸（px）；手势小横条区域内容铺满滚动，顶栏与 Dock 用这些变量让位
+  window.__setInsets = function (l, t, r, b) {
+    var s = document.documentElement.style;
+    s.setProperty('--sal', (+l || 0) + 'px');
+    s.setProperty('--sat', (+t || 0) + 'px');
+    s.setProperty('--sar', (+r || 0) + 'px');
+    s.setProperty('--sab', (+b || 0) + 'px');
+  };
+})();
+</script>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--sat:0px;--sab:0px;--sal:0px;--sar:0px}
+html,body{margin:0;padding:0}
+body{
+  min-height:100vh;padding:0 var(--sar) calc(72px + var(--sab)) var(--sal);
+  background:var(--ink-canvas);color:var(--ink-text-primary);
+  font-family:var(--ink-font-interface);
+  font-size:var(--ink-fs-body);line-height:var(--ink-lh-body);font-weight:400;
+  -webkit-text-size-adjust:100%;-webkit-font-smoothing:antialiased;
+}
+button,input,select{font-family:inherit}
+[hidden]{display:none!important}
+
+/* ---- 顶栏 ---- */
+.topbar{
+  position:sticky;top:0;z-index:20;
+  display:flex;align-items:center;gap:8px;
+  height:calc(48px + var(--sat));padding:var(--sat) 12px 0;
+  background:var(--ink-canvas);
+}
+.topbar h1{
+  flex:1;min-width:0;margin:0;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.root-act{
+  flex:none;display:inline-flex;align-items:center;justify-content:center;
+  min-height:44px;padding:0 4px;border:none;border-radius:10px;background:none;
+  font-family:var(--ink-font-interface);font-size:var(--ink-fs-control);line-height:var(--ink-lh-control);
+  font-weight:700;letter-spacing:.01em;color:var(--ink-text-tertiary);
+  cursor:pointer;white-space:nowrap;
+}
+.root-act[data-state="ok"]{color:var(--ink-success-ink)}
+.root-act[data-state="bad"]{color:var(--ink-danger-ink)}
+.root-act:active{background:var(--ink-fill)}
+.root-act:focus-visible{outline:2px solid var(--ink-primary);outline-offset:2px}
+
+/* ---- 页面与卡片 ---- */
+.page{padding:8px 12px 0}
+.cols{display:flex;flex-direction:column;gap:8px}
+.col{display:contents}
+.card{
+  min-width:0;padding:11px 12px 12px;
+  background:var(--ink-surface);border-radius:var(--ink-r-lg);
+}
+[data-theme="dark"] .card{box-shadow:var(--ink-shadow-key)}
+@media (prefers-color-scheme:dark){
+  [data-theme="auto"] .card{box-shadow:var(--ink-shadow-key)}
+}
+.card-head{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  min-height:20px;margin-bottom:2px;
+}
+.card-head h2{margin:0}
+.mute{color:var(--ink-text-tertiary)}
+.note{margin:8px 0 0;color:var(--ink-text-tertiary)}
+
+/* ---- 指标块 ---- */
+.now{margin-top:3px;color:var(--ink-text-primary)}
+.metric-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
+.net{min-width:0;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.status-pill{
+  display:inline-flex;align-items:center;gap:5px;flex:none;
+  height:20px;padding:0 7px;border-radius:var(--ink-r-full);
+  font-family:var(--ink-font-interface);font-size:var(--ink-fs-micro);line-height:var(--ink-lh-micro);
+  font-weight:700;letter-spacing:.02em;white-space:nowrap;
+  background:var(--ink-fill);color:var(--ink-text-secondary);
+}
+.sdot{width:6px;height:6px;border-radius:999px;background:currentColor;flex:none}
+.status-pill.on{background:var(--ink-success-soft);color:var(--ink-success-ink)}
+.status-pill.off{background:var(--ink-fill);color:var(--ink-text-secondary)}
+.status-pill.unknown{background:var(--ink-warning-soft);color:var(--ink-warning-ink)}
+
+/* ---- 列表行 ---- */
+.rows{display:flex;flex-direction:column}
+.rows > * + *{border-top:1px solid var(--ink-hairline)}
+.rows.split{margin-top:10px;border-top:1px solid var(--ink-hairline)}
+.kv{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:6px 0}
+.kv > span{flex:none;color:var(--ink-text-secondary)}
+.kv > b{
+  min-width:0;text-align:right;word-break:normal;overflow-wrap:anywhere;
+  color:var(--ink-text-primary);font-weight:700;font-variant-numeric:tabular-nums;
+}
+
+/* ---- 按钮 ---- */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  min-height:44px;padding:6px 13px;border:none;border-radius:var(--ink-r-md);
+  background:transparent;color:var(--ink-text-primary);
+  font-family:var(--ink-font-interface);font-size:var(--ink-fs-control);line-height:var(--ink-lh-control);
+  letter-spacing:.01em;font-weight:700;text-align:center;cursor:pointer;
+  transition:background var(--ink-mo-press) var(--ink-ease);
+  -webkit-appearance:none;appearance:none;
+}
+.btn.pri{
+  background:var(--ink-primary-soft);color:var(--ink-primary-soft-ink);
+  box-shadow:inset 0 0 0 1px var(--ink-primary-soft-line);
+}
+.btn.sec{
+  background:var(--ink-btn-bg);color:var(--ink-text-primary);font-weight:400;
+  box-shadow:inset 0 0 0 1px var(--ink-btn-line);
+}
+.btn.pri:active{background:color-mix(in srgb,var(--ink-primary-soft) 86%,var(--ink-primary))}
+.btn.sec:active{background:var(--ink-fill)}
+.btn:disabled{background:var(--ink-btn-off-bg);color:var(--ink-btn-off-ink);box-shadow:none;cursor:default}
+.btn:focus-visible{outline:2px solid var(--ink-primary);outline-offset:2px}
+.btn.pri:focus-visible{outline-color:var(--ink-text-primary)}
+.btn.block{display:flex;width:100%;margin-top:8px}
+.btn-row{display:flex;gap:6px;margin-top:8px}
+.btn-row > .btn{flex:1;min-width:0;padding-left:8px;padding-right:8px}
+.linkbtn{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-height:44px;padding:0 8px;border:none;border-radius:10px;background:none;
+  color:var(--ink-primary-ink);
+  font-family:var(--ink-font-interface);font-size:var(--ink-fs-control);line-height:var(--ink-lh-control);
+  font-weight:700;letter-spacing:.01em;cursor:pointer;
+}
+.linkbtn:active{background:var(--ink-fill)}
+.linkbtn:focus-visible{outline:2px solid var(--ink-primary);outline-offset:2px}
+.linkbtn.block{display:flex;width:100%;margin-top:2px}
+.card-head .linkbtn{min-height:44px;margin:-12px -8px -12px 0;padding:0 8px}
+@media (hover:hover){
+  .btn.sec:hover{background:var(--ink-fill)}
+  .linkbtn:hover{background:var(--ink-fill)}
+}
+
+/* ---- 表单 ---- */
+.field{display:flex;flex-direction:column;gap:4px;min-width:0;margin-top:8px}
+.field > span{font-size:var(--ink-fs-caption);line-height:var(--ink-lh-caption);letter-spacing:.01em;color:var(--ink-text-secondary)}
+.field input,.field select{
+  width:100%;min-width:0;height:40px;padding:0 10px;
+  border:1px solid var(--ink-border-control);border-radius:var(--ink-r-sm);
+  background:var(--ink-input-bg);color:var(--ink-text-primary);
+  font-size:var(--ink-fs-body);line-height:var(--ink-lh-body);
+  outline:none;box-shadow:none;
+}
+.field input::placeholder{color:var(--ink-text-tertiary)}
+.field input:focus,.field select:focus{
+  border-color:var(--ink-primary);box-shadow:0 0 0 2px var(--ink-primary-soft);
+}
+.field input:disabled,.field select:disabled{
+  background:var(--ink-fill);color:var(--ink-text-disabled);border-color:var(--ink-border);
+}
+
+/* 开关 */
+.sw{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  min-height:44px;padding:4px 0;cursor:pointer;
+}
+.sw > span:first-child{min-width:0;color:var(--ink-text-primary)}
+.sw input[type=checkbox],.keep input[type=checkbox]{
+  -webkit-appearance:none;appearance:none;flex:none;width:36px;height:21px;margin:0;
+  border:none;border-radius:var(--ink-r-full);position:relative;cursor:pointer;
+  background:var(--ink-switch-track);
+  transition:background var(--ink-mo-color) var(--ink-ease);
+}
+.sw input[type=checkbox]::after,.keep input[type=checkbox]::after{
+  content:"";position:absolute;top:2.5px;left:2.5px;width:16px;height:16px;
+  border-radius:999px;background:var(--ink-switch-knob);
+  box-shadow:var(--ink-shadow-key);
+  transition:transform var(--ink-mo-color) var(--ink-ease);
+}
+.sw input[type=checkbox]:checked,.keep input[type=checkbox]:checked{background:var(--ink-switch-on-track)}
+.sw input[type=checkbox]:checked::after,.keep input[type=checkbox]:checked::after{transform:translateX(15px)}
+.sw input[type=checkbox]:focus-visible,.keep input[type=checkbox]:focus-visible{
+  outline:2px solid var(--ink-primary);outline-offset:2px;
+}
+
+/* 分段控件 */
+.segmented{
+  display:flex;gap:2px;height:40px;padding:3px;margin-top:8px;
+  border-radius:var(--ink-r-md);background:var(--ink-track);
+}
+.seg{
+  flex:1;min-width:0;height:34px;padding:0 4px;border:none;border-radius:9px;
+  background:transparent;color:var(--ink-text-secondary);
+  font-family:var(--ink-font-interface);font-size:var(--ink-fs-control);line-height:var(--ink-lh-control);
+  font-weight:400;letter-spacing:.01em;cursor:pointer;
+  transition:background var(--ink-mo-color) var(--ink-ease),color var(--ink-mo-color) var(--ink-ease);
+}
+.seg[aria-checked="true"]{
+  background:var(--ink-segment-on);color:var(--ink-text-primary);
+  font-weight:700;box-shadow:var(--ink-shadow-key);
+}
+.seg:active{background:var(--ink-fill)}
+.seg[aria-checked="true"]:active{background:var(--ink-segment-on)}
+.seg:focus-visible{outline:2px solid var(--ink-primary);outline-offset:2px}
+
+/* 时段列表 */
+.slot-list{display:flex;flex-direction:column;gap:8px;margin-top:4px}
+.slot{
+  display:flex;align-items:center;gap:5px;
+  padding:6px 3px 6px 6px;border-radius:var(--ink-r-sm);
+  background:var(--ink-surface-alt);
+}
+.slot .tin{
+  flex:1;min-width:0;width:0;height:40px;padding:0 2px;
+  border:1px solid var(--ink-border-control);border-radius:var(--ink-r-sm);
+  background:var(--ink-input-bg);color:var(--ink-text-primary);
+  font-size:var(--ink-fs-body);line-height:var(--ink-lh-body);
+  text-align:center;font-variant-numeric:tabular-nums;
+  outline:none;box-shadow:none;-webkit-appearance:none;appearance:none;
+}
+.slot .tin::-webkit-calendar-picker-indicator{display:none}
+.slot .tin::-webkit-datetime-edit{padding:0}
+.slot .tin:focus{border-color:var(--ink-primary);box-shadow:0 0 0 2px var(--ink-primary-soft)}
+.slot .tin:disabled{background:var(--ink-fill);color:var(--ink-text-disabled);border-color:var(--ink-border)}
+.slot .dash{flex:none;color:var(--ink-text-tertiary)}
+.keep{
+  display:inline-flex;align-items:center;gap:3px;flex:none;min-height:44px;
+  font-size:var(--ink-fs-caption);line-height:var(--ink-lh-caption);color:var(--ink-text-secondary);
+  cursor:pointer;white-space:nowrap;
+}
+.iconbtn{
+  display:inline-flex;align-items:center;justify-content:center;flex:none;
+  width:44px;height:44px;padding:0;margin-right:-4px;
+  border:none;border-radius:10px;background:transparent;color:var(--ink-icon-secondary);
+  cursor:pointer;
+}
+.iconbtn:active{background:var(--ink-fill)}
+.iconbtn:focus-visible{outline:2px solid var(--ink-primary);outline-offset:2px}
+.empty{padding:8px 0;color:var(--ink-text-tertiary);font-size:var(--ink-fs-body);line-height:var(--ink-lh-body)}
+
+/* 日志 */
+.log{
+  margin:4px 0 0;padding:12px;max-height:220px;overflow:auto;
+  border-radius:var(--ink-r-sm);background:var(--ink-surface-alt);
+  color:var(--ink-text-secondary);
+  font-family:var(--ink-font-mono);font-size:var(--ink-fs-mono);line-height:var(--ink-lh-mono);font-weight:400;
+  white-space:pre-wrap;word-break:break-all;
+}
+
+/* ---- 悬浮 Dock（<600）/ 侧边 Rail（≥600） ---- */
+.dock{
+  position:fixed;left:50%;bottom:calc(8px + var(--sab));transform:translateX(-50%);z-index:40;
+  display:flex;align-items:center;height:var(--ink-dock-h);padding:var(--ink-dock-inset);
+  border-radius:var(--ink-r-full);background:var(--ink-dock-solid-bg);box-shadow:var(--ink-shadow-card);
+}
+.dock-pill{
+  position:absolute;top:7px;left:0;z-index:0;width:48px;height:var(--ink-dock-pill-h);
+  border-radius:var(--ink-r-full);background:var(--ink-dock-solid-pill);box-shadow:var(--ink-shadow-key);
+  transform:translateX(15px);transition:transform var(--ink-mo-tab) var(--ink-ease);
+  pointer-events:none;
+}
+.dock-item{
+  position:relative;z-index:1;flex:none;
+  display:flex;align-items:center;justify-content:center;
+  width:min(var(--ink-dock-cell-max),calc((100vw - 24px) / 2));height:42px;padding:0;
+  border:none;border-radius:12px;background:transparent;
+  color:var(--ink-dock-solid-icon);cursor:pointer;
+}
+.dock-item svg{
+  display:block;width:var(--ink-dock-icon);height:var(--ink-dock-icon);
+  fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;
+  transition:transform var(--ink-mo-press) var(--ink-ease);
+}
+.dock-item:active svg{transform:scale(.94)}
+.dock-item:focus-visible{outline:2px solid var(--ink-primary);outline-offset:-2px}
+.dock-label{display:none}
+
+/* ---- 遮罩加载与 Toast ---- */
+.busy{
+  position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;
+  padding:24px;background:var(--ink-scrim);
+  opacity:0;pointer-events:none;transition:opacity var(--ink-mo-color) var(--ink-ease);
+}
+.busy.show{opacity:1;pointer-events:auto}
+.busy-box{
+  display:inline-flex;align-items:center;gap:8px;max-width:100%;
+  min-height:40px;padding:10px 16px;border-radius:var(--ink-r-full);
+  background:var(--ink-inverse-surface);color:var(--ink-inverse-ink);
+  font-family:var(--ink-font-interface);font-size:var(--ink-fs-body);line-height:var(--ink-lh-body);
+  box-shadow:var(--ink-shadow-card);
+}
+.spin{
+  flex:none;width:16px;height:16px;border-radius:50%;
+  border:2px solid color-mix(in srgb,var(--ink-inverse-ink) 28%,transparent);
+  border-top-color:var(--ink-inverse-ink);
+  animation:sp .7s linear infinite;
+}
+@keyframes sp{to{transform:rotate(360deg)}}
+.toast{
+  position:fixed;left:50%;bottom:calc(68px + var(--sab));z-index:50;
+  max-width:calc(100vw - 24px);min-height:40px;padding:10px 16px;
+  border-radius:var(--ink-r-xl);background:var(--ink-inverse-surface);color:var(--ink-inverse-ink);
+  font-family:var(--ink-font-interface);font-size:var(--ink-fs-body);line-height:var(--ink-lh-body);
+  text-align:center;white-space:pre-wrap;word-break:break-word;
+  box-shadow:var(--ink-shadow-card);
+  opacity:0;pointer-events:none;transition:opacity 180ms var(--ink-ease);
+}
+.toast.show{opacity:1}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+
+/* ---- ≥600：左侧 Rail ---- */
+@media (min-width:600px){
+  body{padding-left:calc(var(--ink-rail-w) + var(--sal));padding-right:var(--sar)}
+  .topbar{padding:var(--sat) 14px 0}
+  .page{padding:6px 14px 0}
+  .dock{
+    left:var(--sal);top:0;bottom:0;transform:none;
+    flex-direction:column;justify-content:center;align-items:center;gap:8px;
+    width:var(--ink-rail-w);height:auto;
+    padding:calc(12px + var(--sat)) 8px calc(12px + var(--sab));
+    border-radius:0;background:var(--ink-canvas);box-shadow:none;
+  }
+  .dock-pill{display:none}
+  .dock-item{
+    width:var(--ink-rail-item-w);height:var(--ink-rail-item-h);flex:none;
+    flex-direction:column;gap:4px;border-radius:var(--ink-r-lg);
+    color:var(--ink-icon-secondary);
+  }
+  .dock-item svg{width:24px;height:24px}
+  .dock-label{
+    display:block;font-size:12px;line-height:16px;font-weight:400;letter-spacing:.01em;
+    color:var(--ink-text-tertiary);
+  }
+  .dock-item[aria-selected="true"]{background:var(--ink-rail-selected-bg);color:var(--ink-rail-selected-ink)}
+  .dock-item[aria-selected="true"] .dock-label{color:var(--ink-rail-selected-ink);font-weight:700}
+  .toast{left:calc(50% + 42px);bottom:calc(16px + var(--sab))}
+}
+
+/* ---- ≥840：放大档与双列 ---- */
+@media (min-width:840px){
+  .topbar{height:calc(52px + var(--sat))}
+  .page{max-width:1160px;margin:0 auto;padding:6px 14px 0}
+  .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:start}
+  .col{display:flex;flex-direction:column;gap:10px;min-width:0}
+  .btn{min-height:38px;border-radius:var(--ink-r-sm);font-size:13.5px}
+  .kv{min-height:46px}
+  .segmented{height:42px}
+  .seg{height:36px}
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <h1 id="title" class="ink-title-page">定时热点</h1>
+  <button id="rootPill" class="root-act" data-state="wait" type="button">Root 检测中…</button>
+</header>
+
+<div id="pageHome" class="page">
+  <div class="cols">
+    <div class="col">
+  <section class="card col1">
+    <div class="ink-caption mute">当前时间</div>
+    <div id="now" class="ink-display-xl now">--:--</div>
+    <div class="metric-foot">
+      <span id="hsPill" class="status-pill unknown"><span id="dot" class="sdot unknown"></span><span id="hsText">检测中…</span></span>
+      <span id="net" class="ink-caption mute net">—</span>
+    </div>
+    <div class="rows split">
+      <div class="kv"><span>系统当前热点</span><b id="sysSsid">—</b></div>
+      <div class="kv"><span>密码</span><b id="sysPass">—</b></div>
+      <div class="kv"><span>守护进程</span><b id="daemonText">—</b></div>
+    </div>
+  </section>
+
+  <section class="card col1">
+    <div class="card-head">
+      <h2 class="ink-title-section">卡信息</h2>
+      <span class="ink-caption mute" id="cTsTop">—</span>
+    </div>
+    <div class="rows">
+      <div class="kv"><span>运营商</span><b id="cCarrier">—</b></div>
+      <div class="kv"><span>话费余额</span><b id="cBalance">—</b></div>
+      <div class="kv"><span>剩余流量</span><b id="cData">—</b></div>
+      <div class="kv"><span>本月已用</span><b id="cUsed">—</b></div>
+      <div class="kv"><span>套餐总量</span><b id="cTotal">—</b></div>
+      <div class="kv"><span>数据来源</span><b id="cSource">—</b></div>
+    </div>
+    <p class="ink-caption mute note" id="cHomeMsg"></p>
+    <div class="btn-row">
+      <button id="readNow" class="btn pri" type="button">立即读取</button>
+      <button id="refreshStats" class="btn sec" type="button">刷新统计</button>
+    </div>
+    <button id="openCarrierHome" class="linkbtn block" type="button">手动打开运营商 App 读取</button>
+    <p class="ink-caption mute note">「立即读取」会自动打开运营商 App，读取「余量查询 / 余额查询」页后返回；若被系统拦截，可手动打开 App 进入查询页停留 1–2 秒。</p>
+  </section>
+    </div>
+    <div class="col">
+
+  <section class="card col2">
+    <div class="card-head"><h2 class="ink-title-section">快捷操作</h2></div>
+    <div class="btn-row">
+      <button id="onBtn" class="btn sec" type="button">立即开热点</button>
+      <button id="offBtn" class="btn sec" type="button">立即关热点</button>
+    </div>
+    <button id="pushNowBtn" class="btn sec block" type="button">立即推送钉钉</button>
+  </section>
+
+  <section class="card col2">
+    <div class="card-head">
+      <h2 class="ink-title-section">运行日志</h2>
+      <button id="refresh" class="linkbtn" type="button">刷新</button>
+    </div>
+    <pre id="log" class="log">—</pre>
+  </section>
+    </div>
+  </div>
+</div>
+
+<div id="pageSettings" class="page" hidden>
+  <div class="cols">
+    <div class="col">
+  <section class="card col1">
+    <div class="card-head">
+      <h2 class="ink-title-section">外观</h2>
+      <span class="ink-caption mute" id="themeNow">当前 · 跟随系统</span>
+    </div>
+    <div class="segmented" id="themeSeg" role="radiogroup" aria-label="外观">
+      <button class="seg" type="button" role="radio" aria-checked="false" data-val="light">浅色</button>
+      <button class="seg" type="button" role="radio" aria-checked="false" data-val="dark">深色</button>
+      <button class="seg" type="button" role="radio" aria-checked="false" data-val="auto">跟随</button>
+    </div>
+    <p class="ink-caption mute note">「跟随」由系统外观决定配色，切换立即生效。</p>
+  </section>
+
+  <section class="card col1">
+    <div class="card-head"><h2 class="ink-title-section">开启时段</h2></div>
+    <div id="slotList" class="slot-list"></div>
+    <button id="addSlot" class="btn sec block" type="button">添加时段</button>
+    <p class="ink-caption mute note">左闭右开；结束早于开始自动按跨午夜处理；开启「仅开」表示到点开启后不自动关闭。</p>
+  </section>
+
+  <section class="card col1">
+    <div class="card-head"><h2 class="ink-title-section">热点设置</h2></div>
+    <div class="rows">
+      <div class="kv"><span>系统当前热点</span><b id="sysSsid2">—</b></div>
+    </div>
+    <button id="useSys" class="btn sec block" type="button">采用当前热点</button>
+    <label class="field"><span>热点名称</span>
+      <input id="ssid" maxlength="32" placeholder="My5G-Hotspot" autocomplete="off" spellcheck="false"></label>
+    <label class="field"><span>密码（留空 = 开放热点）</span>
+      <input id="pass" maxlength="63" placeholder="至少 8 位" autocomplete="off" spellcheck="false"></label>
+    <label class="field"><span>频段</span>
+      <select id="band">
+        <option value="">自动</option>
+        <option value="2">2.4 GHz</option>
+        <option value="5">5 GHz</option>
+        <option value="any">任意</option>
+      </select></label>
+    <div class="rows">
+      <label class="sw"><span>开启前打开移动数据</span><input type="checkbox" id="dataEnable"></label>
+      <label class="sw"><span>开启前关闭 WiFi</span><input type="checkbox" id="disableWifi"></label>
+      <label class="sw"><span>强制关闭手动开启的热点</span><input type="checkbox" id="forceOff"></label>
+    </div>
+    <button id="save" class="btn pri block" type="button">保存并应用</button>
+  </section>
+    </div>
+    <div class="col">
+
+  <section class="card col2">
+    <div class="card-head"><h2 class="ink-title-section">卡信息与自动读取</h2></div>
+    <div class="rows">
+      <label class="sw"><span>定时自动读取（息屏也尝试）</span><input type="checkbox" id="aEnabled"></label>
+    </div>
+    <label class="field"><span>自动读取间隔（分钟，1–1440）</span>
+      <input id="aInterval" type="number" min="1" max="1440" inputmode="numeric" placeholder="30"></label>
+    <div class="rows">
+      <label class="sw"><span>息屏时允许点亮屏幕完成读取</span><input type="checkbox" id="aWake"></label>
+    </div>
+    <label class="field"><span>SIM 卡</span>
+      <select id="cSim"></select></label>
+    <p class="ink-caption mute note" id="cPerm"></p>
+    <p class="ink-caption mute note" id="cA11y"></p>
+    <p class="ink-caption mute note" id="aMsg">尚未自动读取</p>
+    <button id="autoSave" class="btn sec block" type="button">保存自动读取设置</button>
+    <div class="btn-row">
+      <button id="a11yFix" class="btn sec" type="button">重试读取服务</button>
+      <button id="openCarrier" class="btn sec" type="button">打开运营商 App</button>
+    </div>
+    <p class="ink-caption mute note">自动读取通过 Root 打开运营商 App，由无障碍服务读取「余量查询 / 余额查询」页并自动点击入口。息屏时先尝试不亮屏读取，失败再点亮屏幕并尝试解锁（无密码锁屏可自动去除，有密码锁屏会被挡住）。</p>
+  </section>
+
+  <section class="card col2">
+    <div class="card-head"><h2 class="ink-title-section">钉钉推送</h2></div>
+    <div class="rows">
+      <label class="sw"><span>启用定时推送</span><input type="checkbox" id="pEnabled"></label>
+    </div>
+    <label class="field"><span>机器人 Webhook</span>
+      <input id="pWebhook" placeholder="https://oapi.dingtalk.com/robot/send?access_token=..." autocomplete="off" spellcheck="false"></label>
+    <label class="field"><span>加签密钥（可选，SEC 开头）</span>
+      <input id="pSecret" placeholder="留空表示未开启加签" autocomplete="off" spellcheck="false"></label>
+    <label class="field"><span>自定义关键词（可选，自动加在消息开头）</span>
+      <input id="pKeyword" placeholder="机器人安全设置里的关键词" autocomplete="off" spellcheck="false"></label>
+    <label class="field"><span>推送间隔（分钟，仅开启时段内生效，1–1440）</span>
+      <input id="pInterval" type="number" min="1" max="1440" inputmode="numeric" placeholder="60"></label>
+    <div class="rows">
+      <label class="sw"><span>推送话费余额</span><input type="checkbox" id="pBalance"></label>
+      <label class="sw"><span>推送剩余流量</span><input type="checkbox" id="pData"></label>
+      <label class="sw"><span>推送本月已用</span><input type="checkbox" id="pUsed"></label>
+      <label class="sw"><span>推送运营商</span><input type="checkbox" id="pCarrier"></label>
+      <label class="sw"><span>推送热点状态</span><input type="checkbox" id="pHotspot"></label>
+    </div>
+    <p class="ink-caption mute note" id="pWindow">定时推送只在热点开启时段内发送。</p>
+    <p class="ink-caption mute note" id="pLast">尚未推送</p>
+    <div class="btn-row">
+      <button id="pSave" class="btn sec" type="button">保存推送设置</button>
+      <button id="pTest" class="btn sec" type="button">立即推送</button>
+    </div>
+  </section>
+    </div>
+  </div>
+</div>
+
+<nav class="dock" id="dock" role="tablist" aria-label="主导航">
+  <span class="dock-pill" id="dockPill" aria-hidden="true"></span>
+  <button id="tabHome" class="dock-item" type="button" role="tab" aria-selected="true" aria-label="首页">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 4.5l8 6V20h-5.5v-5.5h-5V20H4z"/></svg>
+    <span class="dock-label" aria-hidden="true">首页</span>
+  </button>
+  <button id="tabSettings" class="dock-item" type="button" role="tab" aria-selected="false" aria-label="设置" tabindex="-1">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h8M16 7h4M4 12h2M10 12h10M4 17h10M18 17h2"/><circle cx="14" cy="7" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="17" r="2"/></svg>
+    <span class="dock-label" aria-hidden="true">设置</span>
+  </button>
+</nav>
+
+<div id="busy" class="busy" role="status" aria-live="polite">
+  <div class="busy-box"><span class="spin" aria-hidden="true"></span><span id="busyText">处理中…</span></div>
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="logic.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var S = null;
+  var dirty = false;
+  var booted = false;
+  var autoDirty = false;
+  var page = 'home';
+  var pageReady = false;
+  var slots = [];
+  var THEME_KEY = 'hs_theme';
+  var theme = 'auto';
+  var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+
+  var busyEl = $('busy'), busyText = $('busyText'), toastEl = $('toast'), toastTimer = 0;
+
+  function busy(show, text) {
+    busyEl.classList.toggle('show', !!show);
+    if (text) busyText.textContent = text;
+  }
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 2400);
+  }
+  function task(text, fn) {
+    busy(true, text);
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        setTimeout(function () {
+          try { fn(); } catch (err) { toast('出错了: ' + err); }
+          busy(false);
+        }, 30);
+      });
+    });
+  }
+  function bridge(fn, arg) {
+    if (typeof Android === 'undefined' || !Android || typeof Android[fn] !== 'function') {
+      return { ok: false, msg: '非 App 环境，无法执行' };
+    }
+    var raw;
+    try {
+      raw = arg === undefined ? Android[fn]() : Android[fn](arg);
+      var obj = JSON.parse(raw);
+      return (obj && typeof obj === 'object') ? obj : { ok: false, msg: '返回异常' };
+    } catch (e) {
+      return { ok: false, msg: '调用失败: ' + e };
+    }
+  }
+
+  /* ---- 外观：浅色 / 深色 / 跟随系统 ---- */
+  function normalizeTheme(t) {
+    return (t === 'light' || t === 'dark') ? t : 'auto';
+  }
+  function resolvedDark() {
+    if (theme === 'dark') return true;
+    if (theme === 'light') return false;
+    return !!(mq && mq.matches);
+  }
+  function applyTheme(t, persist) {
+    theme = normalizeTheme(t);
+    document.documentElement.setAttribute('data-theme', theme);
+    var seg = $('themeSeg');
+    if (seg) {
+      var bs = seg.querySelectorAll('.seg');
+      for (var i = 0; i < bs.length; i++) {
+        var on = bs[i].getAttribute('data-val') === theme;
+        bs[i].setAttribute('aria-checked', on ? 'true' : 'false');
+        bs[i].tabIndex = on ? 0 : -1;
+      }
+    }
+    if ($('themeNow')) {
+      var names = { light: '浅色', dark: '深色', auto: '跟随系统' };
+      $('themeNow').textContent = '当前 · ' + names[theme];
+    }
+    if (persist) {
+      try { localStorage.setItem(THEME_KEY, theme); } catch (e) {}
+    }
+    var dark = resolvedDark();
+    try {
+      if (typeof Android !== 'undefined' && Android && typeof Android.setTheme === 'function') {
+        Android.setTheme(dark ? 'dark' : 'light');
+      }
+    } catch (e) {}
+  }
+
+  /* ---- 页面切换与 Dock 滑块 ---- */
+  function movePill(st) {
+    var pill = $('dockPill');
+    var btn = st ? $('tabSettings') : $('tabHome');
+    if (!pill || !btn) return;
+    var left = btn.offsetLeft + (btn.offsetWidth - pill.offsetWidth) / 2;
+    pill.style.transform = 'translateX(' + Math.max(0, left) + 'px)';
+  }
+  function showPage(p) {
+    var target = p === 'settings' ? 'settings' : 'home';
+    var changed = target !== page || !pageReady;
+    page = target;
+    pageReady = true;
+    var st = page === 'settings';
+    $('pageHome').hidden = st;
+    $('pageSettings').hidden = !st;
+    $('title').textContent = st ? '设置' : '定时热点';
+    $('tabHome').setAttribute('aria-selected', st ? 'false' : 'true');
+    $('tabSettings').setAttribute('aria-selected', st ? 'true' : 'false');
+    $('tabHome').tabIndex = st ? -1 : 0;
+    $('tabSettings').tabIndex = st ? 0 : -1;
+    movePill(st);
+    if (changed) window.scrollTo(0, 0);
+  }
+  window.__androidBack = function () {
+    if (page === 'settings') { showPage('home'); return true; }
+    return false;
+  };
+
+  function renderRoot() {
+    var p = $('rootPill');
+    if (!S) { p.setAttribute('data-state', 'wait'); p.textContent = 'Root 检测中…'; return; }
+    if (S.root) {
+      p.setAttribute('data-state', 'ok');
+      p.textContent = 'Root 已授权';
+    } else {
+      p.setAttribute('data-state', 'bad');
+      p.textContent = 'Root 未授权 · 重试';
+    }
+  }
+
+  function renderSlots() {
+    var box = $('slotList');
+    box.innerHTML = '';
+    if (!slots.length) {
+      var e = document.createElement('div');
+      e.className = 'empty';
+      e.textContent = '还没有时段，点下面添加';
+      box.appendChild(e);
+    }
+    slots.forEach(function (item, idx) {
+      var row = document.createElement('div');
+      row.className = 'slot';
+
+      var a = document.createElement('input');
+      a.type = 'time'; a.value = item.s; a.className = 'tin';
+      a.setAttribute('aria-label', '第 ' + (idx + 1) + ' 个时段开始时间');
+      a.addEventListener('change', function () { if (a.value) { item.s = a.value; dirty = true; } });
+
+      var dash = document.createElement('span');
+      dash.className = 'dash'; dash.textContent = '–';
+
+      var b = document.createElement('input');
+      b.type = 'time'; b.value = item.keep ? '' : item.e; b.disabled = !!item.keep; b.className = 'tin';
+      b.setAttribute('aria-label', '第 ' + (idx + 1) + ' 个时段结束时间');
+      b.addEventListener('change', function () { if (b.value) { item.e = b.value; dirty = true; } });
+
+      var keep = document.createElement('label');
+      keep.className = 'keep';
+      var ck = document.createElement('input');
+      ck.type = 'checkbox'; ck.checked = !!item.keep;
+      ck.setAttribute('aria-label', '第 ' + (idx + 1) + ' 个时段仅开');
+      ck.addEventListener('change', function () { item.keep = ck.checked; dirty = true; renderSlots(); });
+      keep.appendChild(ck);
+      keep.appendChild(document.createTextNode('仅开'));
+
+      var del = document.createElement('button');
+      del.className = 'iconbtn del'; del.type = 'button';
+      del.setAttribute('aria-label', '删除第 ' + (idx + 1) + ' 个时段');
+      del.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+      del.addEventListener('click', function () { slots.splice(idx, 1); dirty = true; renderSlots(); });
+
+      row.appendChild(a); row.appendChild(dash); row.appendChild(b);
+      row.appendChild(keep); row.appendChild(del);
+      box.appendChild(row);
+    });
+  }
+
+  function renderSimSelect(card) {
+    var sel = $('cSim');
+    var sims = card.sims || [];
+    var cur = String(card.subId || 0);
+    sel.innerHTML = '';
+    var auto = document.createElement('option');
+    auto.value = '0'; auto.textContent = '自动（默认数据卡）';
+    sel.appendChild(auto);
+    sims.forEach(function (s) {
+      var o = document.createElement('option');
+      o.value = String(s.id);
+      o.textContent = '卡' + ((s.slot | 0) + 1) + ' · ' + (s.carrier || s.name || ('SIM ' + s.id));
+      sel.appendChild(o);
+    });
+    sel.value = cur;
+    if (sel.value !== cur) sel.value = '0';
+  }
+
+  function renderCard(card) {
+    card = card || {};
+    var net = (S && S.net) || {};
+    $('cCarrier').textContent = card.carrier || net.op || '—';
+    $('cBalance').textContent = card.balance ? (card.balance + ' 元') : '—';
+    $('cData').textContent = card.data || '—';
+    $('cUsed').textContent = card.used || '—';
+    $('cTotal').textContent = card.dataTotal || '—';
+    $('cSource').textContent = card.source || '—';
+    $('cTsTop').textContent = card.tsText ? ('更新 ' + card.tsText) : '未查询';
+    renderSimSelect(card);
+    var st = [];
+    st.push(card.canStats ? '流量统计已就绪' : '流量统计未授权');
+    st.push(card.a11yOn ? '读取服务已连接' : '读取服务未连接');
+    if (card.a11yMsg) st.push(card.a11yMsg);
+    $('cHomeMsg').textContent = st.join('；');
+    $('cPerm').textContent = card.canStats
+      ? '流量统计权限已就绪（本月已用可用）'
+      : '流量统计未授权（本月已用不可用，点顶栏 Root 重新授权）';
+    var a = card.a11yOn
+      ? '读取服务：已连接'
+      : '读取服务：未连接（点「重试读取服务」或顶栏 Root 重新授权）';
+    if (card.a11yMsg) a += '；' + card.a11yMsg;
+    $('cA11y').textContent = a;
+  }
+
+  function renderAuto(a, force) {
+    a = a || {};
+    if (force || !autoDirty) {
+      $('aEnabled').checked = !!a.enabled;
+      $('aInterval').value = a.interval || 30;
+      $('aWake').checked = a.wake !== false;
+      autoDirty = false;
+    }
+    $('aMsg').textContent = a.last ? ('上次自动读取：' + a.last) : '尚未自动读取';
+  }
+
+  function renderPush(p) {
+    p = p || {};
+    $('pEnabled').checked = !!p.enabled;
+    $('pWebhook').value = p.webhook || '';
+    $('pSecret').value = p.secret || '';
+    $('pKeyword').value = p.keyword || '';
+    $('pInterval').value = p.interval || 60;
+    var items = String(p.items || 'carrier,balance,data,used,hotspot').split(',');
+    $('pBalance').checked = items.indexOf('balance') >= 0;
+    $('pData').checked = items.indexOf('data') >= 0;
+    $('pUsed').checked = items.indexOf('used') >= 0;
+    $('pCarrier').checked = items.indexOf('carrier') >= 0;
+    $('pHotspot').checked = items.indexOf('hotspot') >= 0;
+    var sl = p.slots ? ('（' + p.slots + '）') : '';
+    $('pWindow').textContent = '定时推送只在热点开启时段' + sl + '内、且热点确认已开启后发送；'
+      + '热点未开启或不在时段时自动跳过并等待，确认开启后发出首次推送，之后按间隔推送'
+      + (p.inSlot === false ? '（当前不在开启时段）' : '')
+      + '；手动「立即推送」不受限制';
+    $('pLast').textContent = p.last ? ('上次推送：' + p.last) : '尚未推送';
+  }
+
+  function fillFormFromData() {
+    var conf = HS.parseConf(S.conf || '');
+    var sys = S.sys || {};
+    $('ssid').value = conf.SSID || sys.ssid || '';
+    $('pass').value = conf.PASS || (conf.SSID ? '' : (sys.pass || ''));
+    $('band').value = conf.BAND || '';
+    $('dataEnable').checked = conf.DATA_ENABLE !== '0';
+    $('disableWifi').checked = conf.DISABLE_WIFI !== '0';
+    $('forceOff').checked = conf.FORCE_OFF === '1';
+    slots = conf.SLOTS ? HS.slotsFromStr(conf.SLOTS) : [{ s: '08:00', e: '12:00', keep: false }];
+    renderSlots();
+    renderCard(S.card || {});
+    renderAuto(S.auto || {}, true);
+    renderPush(S.push || {});
+  }
+
+  function renderAll() {
+    $('now').textContent = S.now || '--:--';
+    var net = S.net || {};
+    var netTxt = (net.type || '') + (net.op ? ' · ' + net.op : '');
+    if (!netTxt) netTxt = net.data === '1' ? '移动数据已开启' : '移动数据未开启';
+    $('net').textContent = netTxt;
+
+    var hs = S.hotspot || 'unknown';
+    if (hs !== 'on' && hs !== 'off') hs = 'unknown';
+    $('dot').className = 'sdot ' + hs;
+    $('hsPill').className = 'status-pill ' + hs;
+    $('hsText').textContent = hs === 'on' ? '热点运行中' : hs === 'off' ? '热点未开启' : '热点状态未知';
+
+    var sys = S.sys || {};
+    $('sysSsid').textContent = sys.ssid || '未读取到';
+    $('sysPass').textContent = sys.pass
+      || (sys.passEnc ? '未读取到（系统已加密）' : (sys.ssid ? '（开放热点）' : '未读取到'));
+    $('sysSsid2').textContent = sys.ssid
+      ? (sys.ssid + (sys.src ? '（' + sys.src + '）' : '')) : '未读取到';
+    $('useSys').disabled = !sys.ssid;
+
+    var d = S.daemon || {};
+    $('daemonText').textContent = d.state === 'running' ? ('运行中 (pid ' + d.pid + ')')
+      : d.state === 'stale' ? '守护已退出（残留 pid）' : '未运行';
+
+    $('log').textContent = (S.log || '').trim() || '暂无日志';
+    renderCard(S.card || {});
+    renderAuto(S.auto || {}, false);
+
+    if (!dirty && !booted) {
+      booted = true;
+      fillFormFromData();
+    }
+  }
+
+  function doProbe(text) {
+    task(text || '正在读取数据…', function () {
+      var r = bridge('probe');
+      if (typeof r.root === 'undefined') {
+        S = { root: false, rootMsg: r.msg || '未知错误' };
+      } else {
+        S = r;
+      }
+      renderRoot();
+      if (!S.root) {
+        $('hsPill').className = 'status-pill unknown';
+        $('dot').className = 'sdot unknown';
+        $('hsText').textContent = '等待 Root 授权';
+        toast(S.rootMsg || '未授权 Root');
+        return;
+      }
+      renderAll();
+    });
+  }
+
+  function refreshAfterAction() {
+    var r = bridge('probe');
+    if (r && typeof r.root !== 'undefined') {
+      S = r;
+      renderRoot();
+      if (S.root) renderAll();
+    }
+  }
+
+  $('rootPill').addEventListener('click', function () { doProbe('正在申请 Root 权限…'); });
+
+  [$('tabHome'), $('tabSettings')].forEach(function (btn, idx) {
+    btn.addEventListener('click', function () { showPage(idx ? 'settings' : 'home'); });
+    btn.addEventListener('keydown', function (e) {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault();
+      var next = idx ? $('tabHome') : $('tabSettings');
+      next.focus();
+      showPage(idx ? 'home' : 'settings');
+    });
+  });
+  window.addEventListener('resize', function () { movePill(page === 'settings'); });
+
+  $('themeSeg').addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('.seg') : null;
+    if (b) applyTheme(b.getAttribute('data-val'), true);
+  });
+  $('themeSeg').addEventListener('keydown', function (e) {
+    var dir = (e.key === 'ArrowLeft' || e.key === 'ArrowUp') ? -1
+      : (e.key === 'ArrowRight' || e.key === 'ArrowDown') ? 1 : 0;
+    if (!dir) return;
+    e.preventDefault();
+    var order = ['light', 'dark', 'auto'];
+    var idx = order.indexOf(theme);
+    var next = order[(idx + dir + order.length) % order.length];
+    applyTheme(next, true);
+    var bs = $('themeSeg').querySelectorAll('.seg');
+    for (var k = 0; k < bs.length; k++) {
+      if (bs[k].getAttribute('data-val') === next) bs[k].focus();
+    }
+  });
+
+  $('useSys').addEventListener('click', function () {
+    var sys = (S && S.sys) || {};
+    if (!sys.ssid) return;
+    $('ssid').value = sys.ssid;
+    $('pass').value = sys.pass || '';
+    if (sys.band === '2' || sys.band === '5' || sys.band === 'any') $('band').value = sys.band;
+    dirty = true;
+    toast('已填入系统当前热点配置');
+  });
+  $('addSlot').addEventListener('click', function () {
+    slots.push({ s: '08:00', e: '12:00', keep: false });
+    dirty = true;
+    renderSlots();
+  });
+  $('refresh').addEventListener('click', function () {
+    dirty = false; booted = false;
+    doProbe('正在刷新…');
+  });
+  $('save').addEventListener('click', function () {
+    var ssid = $('ssid').value.trim();
+    var pass = $('pass').value;
+    if (!ssid) { toast('请填写热点名称'); return; }
+    if (pass && pass.length < 8) { toast('WPA2 密码至少 8 位，留空则为开放热点'); return; }
+    if (!slots.length) { toast('请至少添加一个开启时段'); return; }
+    for (var i = 0; i < slots.length; i++) {
+      var it = slots[i];
+      if (!HS.isTime(it.s)) { toast('第 ' + (i + 1) + ' 个时段的开始时间无效'); return; }
+      if (!it.keep && !HS.isTime(it.e)) { toast('第 ' + (i + 1) + ' 个时段的结束时间无效'); return; }
+      if (!it.keep && it.s === it.e) { toast('第 ' + (i + 1) + ' 个时段开始与结束不能相同'); return; }
+    }
+    var req = {
+      ssid: ssid, pass: pass, band: $('band').value,
+      slots: HS.slotsToStr(slots),
+      dataEnable: $('dataEnable').checked,
+      disableWifi: $('disableWifi').checked,
+      forceOff: $('forceOff').checked
+    };
+    task('保存并应用…', function () {
+      var r = bridge('apply', JSON.stringify(req));
+      toast(r.ok ? (r.msg || '已保存') : ('失败: ' + (r.msg || '未知错误')));
+      if (r.ok) { dirty = false; booted = false; refreshAfterAction(); }
+    });
+  });
+  $('onBtn').addEventListener('click', function () {
+    task('正在开启热点…', function () {
+      var r = bridge('control', 'on');
+      toast(r.msg || (r.ok ? '已执行' : '失败'));
+      refreshAfterAction();
+    });
+  });
+  $('offBtn').addEventListener('click', function () {
+    task('正在关闭热点…', function () {
+      var r = bridge('control', 'off');
+      toast(r.msg || (r.ok ? '已执行' : '失败'));
+      refreshAfterAction();
+    });
+  });
+  $('readNow').addEventListener('click', function () {
+    task('正在自动打开运营商 App 读取…', function () {
+      var r = bridge('readCardNow');
+      if (r.card) { S.card = r.card; renderCard(r.card); }
+      if (r.auto) { S.auto = r.auto; renderAuto(r.auto, false); }
+      toast(r.msg || (r.ok ? '读取成功' : '读取失败'));
+    });
+  });
+  $('refreshStats').addEventListener('click', function () {
+    task('正在刷新本月已用流量…', function () {
+      var r = bridge('refreshCard', '{}');
+      if (r.card) { S.card = r.card; renderCard(r.card); }
+      if (r.auto) { S.auto = r.auto; renderAuto(r.auto, false); }
+      toast(r.msg || (r.ok ? '已刷新' : '刷新失败'));
+    });
+  });
+  $('openCarrierHome').addEventListener('click', function () {
+    task('正在打开运营商 App…', function () {
+      var r = bridge('openCarrier');
+      toast(r.msg || (r.ok ? '已打开' : '打开失败'));
+    });
+  });
+  $('openCarrier').addEventListener('click', function () {
+    task('正在打开运营商 App…', function () {
+      var r = bridge('openCarrier');
+      toast(r.msg || (r.ok ? '已打开' : '打开失败'));
+    });
+  });
+  $('a11yFix').addEventListener('click', function () {
+    doProbe('正在重新授权读取服务…');
+  });
+  $('autoSave').addEventListener('click', function () {
+    var iv = parseInt($('aInterval').value, 10);
+    if (!iv || iv < 1 || iv > 1440) { toast('自动读取间隔需为 1–1440 分钟'); return; }
+    var req = {
+      enabled: $('aEnabled').checked,
+      interval: iv,
+      wake: $('aWake').checked,
+      subId: parseInt($('cSim').value, 10) || 0
+    };
+    task('正在保存自动读取设置…', function () {
+      var r = bridge('saveAuto', JSON.stringify(req));
+      if (r.auto) { S.auto = r.auto; renderAuto(r.auto, true); }
+      if (r.card) { S.card = r.card; renderCard(r.card); }
+      toast(r.msg || (r.ok ? '已保存' : '保存失败'));
+      if (r.ok) refreshAfterAction();
+    });
+  });
+  function pushItems() {
+    var arr = [];
+    if ($('pBalance').checked) arr.push('balance');
+    if ($('pData').checked) arr.push('data');
+    if ($('pUsed').checked) arr.push('used');
+    if ($('pCarrier').checked) arr.push('carrier');
+    if ($('pHotspot').checked) arr.push('hotspot');
+    return arr.join(',');
+  }
+  $('pSave').addEventListener('click', function () {
+    var iv = parseInt($('pInterval').value, 10);
+    if (!iv || iv < 1 || iv > 1440) { toast('推送间隔需为 1–1440 分钟'); return; }
+    if ($('pEnabled').checked && !/^https?:\/\//.test($('pWebhook').value.trim())) {
+      toast('请填写钉钉机器人 Webhook 地址'); return;
+    }
+    if (!pushItems()) { toast('至少勾选一项推送内容'); return; }
+    var req = {
+      enabled: $('pEnabled').checked,
+      webhook: $('pWebhook').value.trim(),
+      secret: $('pSecret').value.trim(),
+      keyword: $('pKeyword').value.trim(),
+      interval: iv,
+      items: pushItems()
+    };
+    task('正在保存推送设置…', function () {
+      var r = bridge('savePush', JSON.stringify(req));
+      if (r.push) { S.push = r.push; renderPush(r.push); }
+      toast(r.msg || (r.ok ? '已保存' : '保存失败'));
+    });
+  });
+  $('pTest').addEventListener('click', function () {
+    task('正在刷新数据并推送…', function () {
+      var r = bridge('pushNow');
+      if (r.push) { S.push = r.push; renderPush(r.push); }
+      toast(r.msg || (r.ok ? '推送成功' : '推送失败'));
+      if (r.ok) refreshAfterAction();
+    });
+  });
+  $('pushNowBtn').addEventListener('click', function () {
+    task('正在刷新数据并推送钉钉…', function () {
+      var r = bridge('pushNow');
+      if (r.push) { S.push = r.push; renderPush(r.push); }
+      toast(r.msg || (r.ok ? '推送成功' : '推送失败'));
+      if (r.ok) refreshAfterAction();
+    });
+  });
+  ['ssid', 'pass', 'band', 'dataEnable', 'disableWifi', 'forceOff'].forEach(function (id) {
+    var el = $(id);
+    el.addEventListener('input', function () { dirty = true; });
+    el.addEventListener('change', function () { dirty = true; });
+  });
+  ['aEnabled', 'aInterval', 'aWake', 'cSim'].forEach(function (id) {
+    var el = $(id);
+    el.addEventListener('input', function () { autoDirty = true; });
+    el.addEventListener('change', function () { autoDirty = true; });
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && !dirty) doProbe('正在刷新…');
+  });
+
+  var savedTheme = 'auto';
+  try { savedTheme = localStorage.getItem(THEME_KEY) || 'auto'; } catch (e) {}
+  applyTheme(savedTheme, false);
+  if (mq) {
+    var onScheme = function () { if (theme === 'auto') applyTheme('auto', false); };
+    if (mq.addEventListener) mq.addEventListener('change', onScheme);
+    else if (mq.addListener) mq.addListener(onScheme);
+  }
+
+  renderSlots();
+  showPage('home');
+  doProbe('正在申请 Root 权限并读取数据…');
+})();
+</script>
+</body>
+</html>

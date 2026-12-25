@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">定时热点</string>
+    <string name="a11y_label">定时热点 余量读取</string>
+    <string name="a11y_desc">用于读取中国移动、中国联通、中国电信 App 的余量查询与余额查询页面，获取剩余流量和话费余额。</string>
+</resources>

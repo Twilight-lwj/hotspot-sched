@@ -1,0 +1,6 @@
+id=hotspot_sched
+name=定时热点 Hotspot Scheduler
+version=v1.0
+versionCode=1
+author=local
+description=按自定义时间段自动开启/关闭热点（Android 11+，root）。配置: /data/local/hotspot_sched/hotspot.conf

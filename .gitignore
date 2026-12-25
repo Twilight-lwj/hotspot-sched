@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+app/build/
+app/keys/
+app/发行版/
+*.apk
+*.zip

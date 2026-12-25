@@ -1,0 +1,345 @@
+/* Inkline design tokens — 单一真源。light 在 :root，dark 在 [data-theme="dark"]，auto 跟随系统。 */
+/* 字体自托管：路径相对 tokens/ 目录，随仓；许可证见 fonts/*/OFL.txt 与 THIRD-PARTY-NOTICES.md */
+@font-face{font-family:"Outfit";src:url("../fonts/outfit/Outfit-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"Outfit";src:url("../fonts/outfit/Outfit-Bold.ttf") format("truetype");font-weight:700;font-style:normal;font-display:swap}
+@font-face{font-family:"Nunito";src:url("../fonts/nunito/Nunito-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"Nunito";src:url("../fonts/nunito/Nunito-Bold.ttf") format("truetype");font-weight:700;font-style:normal;font-display:swap}
+
+:root{
+  color-scheme:light dark;
+  font-synthesis:none;
+  /* ---- 字体栈（拉丁 → 中文 → 系统兜底）---- */
+  --ink-font-interface:ui-rounded, "sans-serif-rounded", "Nunito", "Noto Sans CJK SC", "Source Han Sans SC", Roboto, system-ui, sans-serif;
+  --ink-font-display:"Outfit", "Nunito", "sans-serif-rounded", "Noto Sans CJK SC", "Source Han Sans SC", system-ui, sans-serif;
+  --ink-font-metric:"Outfit", "Nunito", "sans-serif-rounded", "Noto Sans CJK SC", "Source Han Sans SC", system-ui, sans-serif;
+  --ink-font-reading:"LXGW WenKai Screen", "Nunito", "sans-serif-rounded", "Noto Sans CJK SC", sans-serif;
+  --ink-font-mono:"JetBrains Mono", ui-monospace, "Roboto Mono", "Noto Sans CJK SC", monospace;
+  --ink-fw-regular:400;
+  --ink-fw-bold:700;
+  /* ---- 字阶（手机档；≥840 由下列媒体查询覆盖为放大档）---- */
+  --ink-fs-display-2xl:40px;--ink-lh-display-2xl:47px;
+  --ink-fs-display-xl:32px;--ink-lh-display-xl:38px;
+  --ink-fs-display-l:26px;--ink-lh-display-l:32px;
+  --ink-fs-title-page:18px;--ink-lh-title-page:24px;
+  --ink-fs-title-section:15px;--ink-lh-title-section:20px;
+  --ink-fs-body:13px;--ink-lh-body:18px;
+  --ink-fs-control:13px;--ink-lh-control:18px;
+  --ink-fs-caption:11px;--ink-lh-caption:15px;
+  --ink-fs-micro:10.5px;--ink-lh-micro:14px;
+  --ink-fs-mono:11.5px;--ink-lh-mono:16px;
+  --ink-fs-reading:14px;--ink-lh-reading:24px;
+  /* ---- 间距（4pt 标尺）---- */
+  --ink-s-1:4px;
+  --ink-s-1-5:6px;
+  --ink-s-2:8px;
+  --ink-s-3:12px;
+  --ink-s-4:16px;
+  --ink-s-5:20px;
+  --ink-s-6:24px;
+  --ink-s-8:32px;
+  --ink-s-12:48px;
+  /* ---- 圆角 ---- */
+  --ink-r-xs:6px;
+  --ink-r-sm:10px;
+  --ink-r-md:12px;
+  --ink-r-lg:14px;
+  --ink-r-xl:18px;
+  --ink-r-2xl:24px;
+  --ink-r-full:999px;
+  /* ---- 高度档 ---- */
+  --ink-h-sm:36px;
+  --ink-h-md:40px;
+  --ink-h-lg:44px;
+  --ink-h-xl:48px;
+  --ink-h-xxl:64px;
+  --ink-h-lg-dense:38px;
+  /* ---- 导航尺寸（两套导航共用同一份真源）---- */
+  --ink-dock-h:48px;--ink-dock-inset:3px;--ink-dock-pill-h:34px;
+  --ink-dock-cell-max:72px;--ink-dock-icon:22px;--ink-dock-reserved:56px;
+  --ink-rail-w:84px;--ink-rail-item-w:68px;--ink-rail-item-h:64px;
+  /* ---- 动效（时长进 token，降级一键 0ms）---- */
+  --ink-mo-press:120ms;
+  --ink-mo-color:180ms;
+  --ink-mo-icon:200ms;
+  --ink-mo-tab:220ms;
+  --ink-mo-sheet:240ms;
+  --ink-mo-reveal:220ms;
+  --ink-mo-shimmer:700ms;
+  --ink-mo-stagger:28ms;
+  --ink-ease:cubic-bezier(.4,0,.2,1);/* FastOutSlowIn */
+}
+
+@media (min-width:840px){
+  :root{
+    --ink-fs-display-2xl:44px;--ink-lh-display-2xl:52px;
+    --ink-fs-display-xl:34px;--ink-lh-display-xl:40px;
+    --ink-fs-display-l:28px;--ink-lh-display-l:34px;
+    --ink-fs-title-page:22px;--ink-lh-title-page:28px;
+    --ink-fs-title-section:17px;--ink-lh-title-section:22px;
+    --ink-fs-body:14px;--ink-lh-body:19px;
+    --ink-fs-control:13.5px;--ink-lh-control:18px;
+    --ink-fs-caption:12px;--ink-lh-caption:16px;
+    --ink-fs-micro:11.5px;--ink-lh-micro:15px;
+    --ink-fs-mono:12px;--ink-lh-mono:17px;
+    --ink-fs-reading:15px;--ink-lh-reading:26px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce){
+  :root{--ink-mo-press:0ms;--ink-mo-color:0ms;--ink-mo-icon:0ms;--ink-mo-tab:0ms;--ink-mo-sheet:0ms;--ink-mo-reveal:0ms;--ink-mo-shimmer:0ms;--ink-mo-stagger:0ms}
+}
+
+/* ---- 浅色（默认写进 :root，data-theme="light" 与 "auto" 同样匹配）---- */
+:root,
+[data-theme="light"],
+[data-theme="auto"]{
+  color-scheme:light;
+  /* 表面与结构 */
+  --ink-canvas:#FFFFFF;
+  --ink-surface:#EEF0F4;
+  --ink-surface-alt:#E9EBF2;
+  --ink-fill:#DFE3EB;
+  --ink-border:#DFE3EB;
+  --ink-border-control:#7C889C;
+  --ink-hairline:rgba(26,34,49,.07);
+  --ink-scrim:rgba(16,22,32,.44);
+  --ink-shadow:rgba(23,28,40,1);
+  /* 文字与图标 */
+  --ink-text-primary:#1A2231;
+  --ink-text-secondary:#404C60;
+  --ink-text-tertiary:#5A677C;
+  --ink-text-disabled:#8B96A8;
+  --ink-icon-primary:#000000;
+  --ink-icon-secondary:#7C889C;
+  /* 品牌主色 */
+  --ink-primary:#3F49AD;
+  --ink-primary-ink:#3F49AD;
+  --ink-primary-soft:#E9EBFA;
+  --ink-primary-soft-line:rgba(63,73,173,.26);
+  --ink-primary-soft-ink:#3F49AD;
+  --ink-on-primary:#FFFFFF;
+  /* 信息 / 链接 */
+  --ink-info:#0969DA;
+  --ink-info-ink:#0969DA;
+  --ink-info-soft:#E6F0FB;
+  /* 语义色 */
+  --ink-success:#0F8A5F;
+  --ink-success-ink:#0A7350;
+  --ink-success-soft:#E3F2EC;
+  --ink-warning:#A86412;
+  --ink-warning-ink:#8A520F;
+  --ink-warning-soft:#F8EFDF;
+  --ink-danger:#C62828;
+  --ink-danger-ink:#C62828;
+  --ink-danger-soft:#FBEAEA;
+  --ink-violet:#6F42C1;
+  --ink-violet-soft:#F0EAFB;
+  /* 控件 */
+  --ink-btn-bg:#FFFFFF;
+  --ink-btn-line:rgba(26,34,49,.14);
+  --ink-btn-off-bg:rgba(26,34,49,.06);
+  --ink-btn-off-ink:#8B96A8;
+  --ink-track:rgba(26,34,49,.09);
+  --ink-segment-on:#FFFFFF;
+  --ink-switch-track:#D5DAE4;
+  --ink-switch-knob:#FFFFFF;
+  /* 浮层 / 反色 */
+  --ink-inverse-surface:#1A2231;
+  --ink-inverse-ink:#FFFFFF;
+  --ink-inverse-accent:#9DB0FF;
+  /* Dock 与 Rail */
+  --ink-dock-solid-bg:#DFE3EB;
+  --ink-dock-solid-pill:#FFFFFF;
+  --ink-dock-solid-icon:#000000;
+  --ink-dock-glass-bg:rgba(255,255,255,.58);
+  --ink-dock-glass-stroke:rgba(26,34,49,.10);
+  --ink-dock-glass-highlight:rgba(255,255,255,.75);
+  --ink-dock-glass-pill:rgba(63,73,173,.14);
+  --ink-dock-glass-pill-line:rgba(63,73,173,.34);
+  --ink-dock-glass-icon-active:#3F49AD;
+  --ink-rail-selected-bg:rgba(63,73,173,.11);
+  --ink-rail-selected-ink:#3F49AD;
+  /* 补充（勘误） */
+  --ink-input-bg:#E9EBF2;
+  --ink-switch-on-track:var(--ink-primary);
+  --ink-switch-on-danger:var(--ink-danger);
+  /* 阴影 4 档（深浅两套 α） */
+  --ink-shadow-none:none;
+  --ink-shadow-key:0 2px 3px -1px rgba(23,28,40,.10), 0 5px 10px -2px rgba(23,28,40,.05);
+  --ink-shadow-card:0 4px 6px -1px rgba(23,28,40,.12), 0 10px 20px -2px rgba(23,28,40,.07);
+  --ink-shadow-float:0 6px 10px -1px rgba(23,28,40,.14), 0 16px 32px -3px rgba(23,28,40,.08);
+}
+
+/* ---- 深色 ---- */
+[data-theme="dark"]{
+  color-scheme:dark;
+  /* 表面与结构 */
+  --ink-canvas:#000000;
+  --ink-surface:#242424;
+  --ink-surface-alt:#1A1A1A;
+  --ink-fill:#2E2E2E;
+  --ink-border:#3D3D3D;
+  --ink-border-control:#767E8C;
+  --ink-hairline:rgba(237,237,237,.09);
+  --ink-scrim:rgba(0,0,0,.62);
+  --ink-shadow:rgba(0,0,0,1);
+  /* 文字与图标 */
+  --ink-text-primary:#EDEDED;
+  --ink-text-secondary:#B4BCC8;
+  --ink-text-tertiary:#9A9A9A;
+  --ink-text-disabled:#6E6E6E;
+  --ink-icon-primary:#FFFFFF;
+  --ink-icon-secondary:#8E8E8E;
+  /* 品牌主色 */
+  --ink-primary:#5B68D6;
+  --ink-primary-ink:#8C96F2;
+  --ink-primary-soft:rgba(140,150,242,.12);
+  --ink-primary-soft-line:rgba(140,150,242,.32);
+  --ink-primary-soft-ink:#A9B2F8;
+  --ink-on-primary:#FFFFFF;
+  /* 信息 / 链接 */
+  --ink-info:#58A6FF;
+  --ink-info-ink:#58A6FF;
+  --ink-info-soft:rgba(88,166,255,.12);
+  /* 语义色 */
+  --ink-success:#34D399;
+  --ink-success-ink:#34D399;
+  --ink-success-soft:rgba(52,211,153,.12);
+  --ink-warning:#E5A54B;
+  --ink-warning-ink:#E5A54B;
+  --ink-warning-soft:rgba(229,165,75,.12);
+  --ink-danger:#FF6B6B;
+  --ink-danger-ink:#FF6B6B;
+  --ink-danger-soft:rgba(255,107,107,.12);
+  --ink-violet:#B18CF5;
+  --ink-violet-soft:rgba(177,140,245,.12);
+  /* 控件 */
+  --ink-btn-bg:rgba(255,255,255,.07);
+  --ink-btn-line:rgba(237,237,237,.16);
+  --ink-btn-off-bg:rgba(237,237,237,.06);
+  --ink-btn-off-ink:#8A8A8A;
+  --ink-track:rgba(237,237,237,.12);
+  --ink-segment-on:#4A4A4A;
+  --ink-switch-track:#3D3D3D;
+  --ink-switch-knob:#FFFFFF;
+  /* 浮层 / 反色 */
+  --ink-inverse-surface:#EDEDED;
+  --ink-inverse-ink:#12161D;
+  --ink-inverse-accent:#0550AE;
+  /* Dock 与 Rail */
+  --ink-dock-solid-bg:#2E2E2E;
+  --ink-dock-solid-pill:#000000;
+  --ink-dock-solid-icon:#FFFFFF;
+  --ink-dock-glass-bg:rgba(28,28,30,.56);
+  --ink-dock-glass-stroke:rgba(255,255,255,.16);
+  --ink-dock-glass-highlight:rgba(255,255,255,.20);
+  --ink-dock-glass-pill:rgba(140,150,242,.18);
+  --ink-dock-glass-pill-line:rgba(140,150,242,.40);
+  --ink-dock-glass-icon-active:#8C96F2;
+  --ink-rail-selected-bg:rgba(140,150,242,.12);
+  --ink-rail-selected-ink:#8C96F2;
+  /* 补充（勘误） */
+  --ink-input-bg:rgba(255,255,255,.05);
+  --ink-switch-on-track:var(--ink-primary);
+  --ink-switch-on-danger:var(--ink-danger);
+  /* 阴影 4 档（深浅两套 α） */
+  --ink-shadow-none:none;
+  --ink-shadow-key:0 2px 3px -1px rgba(0,0,0,.055), 0 5px 10px -2px rgba(0,0,0,.028);
+  --ink-shadow-card:0 4px 6px -1px rgba(0,0,0,.066), 0 10px 20px -2px rgba(0,0,0,.039);
+  --ink-shadow-float:0 6px 10px -1px rgba(0,0,0,.077), 0 16px 32px -3px rgba(0,0,0,.044);
+}
+
+/* ---- 跟随系统 ---- */
+@media (prefers-color-scheme: dark){
+  [data-theme="auto"]{
+    color-scheme:dark;
+    /* 表面与结构 */
+    --ink-canvas:#000000;
+    --ink-surface:#242424;
+    --ink-surface-alt:#1A1A1A;
+    --ink-fill:#2E2E2E;
+    --ink-border:#3D3D3D;
+    --ink-border-control:#767E8C;
+    --ink-hairline:rgba(237,237,237,.09);
+    --ink-scrim:rgba(0,0,0,.62);
+    --ink-shadow:rgba(0,0,0,1);
+    /* 文字与图标 */
+    --ink-text-primary:#EDEDED;
+    --ink-text-secondary:#B4BCC8;
+    --ink-text-tertiary:#9A9A9A;
+    --ink-text-disabled:#6E6E6E;
+    --ink-icon-primary:#FFFFFF;
+    --ink-icon-secondary:#8E8E8E;
+    /* 品牌主色 */
+    --ink-primary:#5B68D6;
+    --ink-primary-ink:#8C96F2;
+    --ink-primary-soft:rgba(140,150,242,.12);
+    --ink-primary-soft-line:rgba(140,150,242,.32);
+    --ink-primary-soft-ink:#A9B2F8;
+    --ink-on-primary:#FFFFFF;
+    /* 信息 / 链接 */
+    --ink-info:#58A6FF;
+    --ink-info-ink:#58A6FF;
+    --ink-info-soft:rgba(88,166,255,.12);
+    /* 语义色 */
+    --ink-success:#34D399;
+    --ink-success-ink:#34D399;
+    --ink-success-soft:rgba(52,211,153,.12);
+    --ink-warning:#E5A54B;
+    --ink-warning-ink:#E5A54B;
+    --ink-warning-soft:rgba(229,165,75,.12);
+    --ink-danger:#FF6B6B;
+    --ink-danger-ink:#FF6B6B;
+    --ink-danger-soft:rgba(255,107,107,.12);
+    --ink-violet:#B18CF5;
+    --ink-violet-soft:rgba(177,140,245,.12);
+    /* 控件 */
+    --ink-btn-bg:rgba(255,255,255,.07);
+    --ink-btn-line:rgba(237,237,237,.16);
+    --ink-btn-off-bg:rgba(237,237,237,.06);
+    --ink-btn-off-ink:#8A8A8A;
+    --ink-track:rgba(237,237,237,.12);
+    --ink-segment-on:#4A4A4A;
+    --ink-switch-track:#3D3D3D;
+    --ink-switch-knob:#FFFFFF;
+    /* 浮层 / 反色 */
+    --ink-inverse-surface:#EDEDED;
+    --ink-inverse-ink:#12161D;
+    --ink-inverse-accent:#0550AE;
+    /* Dock 与 Rail */
+    --ink-dock-solid-bg:#2E2E2E;
+    --ink-dock-solid-pill:#000000;
+    --ink-dock-solid-icon:#FFFFFF;
+    --ink-dock-glass-bg:rgba(28,28,30,.56);
+    --ink-dock-glass-stroke:rgba(255,255,255,.16);
+    --ink-dock-glass-highlight:rgba(255,255,255,.20);
+    --ink-dock-glass-pill:rgba(140,150,242,.18);
+    --ink-dock-glass-pill-line:rgba(140,150,242,.40);
+    --ink-dock-glass-icon-active:#8C96F2;
+    --ink-rail-selected-bg:rgba(140,150,242,.12);
+    --ink-rail-selected-ink:#8C96F2;
+    /* 补充（勘误） */
+    --ink-input-bg:rgba(255,255,255,.05);
+    --ink-switch-on-track:var(--ink-primary);
+    --ink-switch-on-danger:var(--ink-danger);
+    /* 阴影 4 档（深浅两套 α） */
+    --ink-shadow-none:none;
+    --ink-shadow-key:0 2px 3px -1px rgba(0,0,0,.055), 0 5px 10px -2px rgba(0,0,0,.028);
+    --ink-shadow-card:0 4px 6px -1px rgba(0,0,0,.066), 0 10px 20px -2px rgba(0,0,0,.039);
+    --ink-shadow-float:0 6px 10px -1px rgba(0,0,0,.077), 0 16px 32px -3px rgba(0,0,0,.044);
+  }
+}
+
+/* ================= 字阶工具类（11 个 role，只用这一套） ================= */
+.ink-display-2xl{font-family:var(--ink-font-display);font-size:var(--ink-fs-display-2xl);line-height:var(--ink-lh-display-2xl);font-weight:700;letter-spacing:-.02em}
+.ink-display-xl{font-family:var(--ink-font-metric);font-size:var(--ink-fs-display-xl);line-height:var(--ink-lh-display-xl);font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.ink-display-l{font-family:var(--ink-font-metric);font-size:var(--ink-fs-display-l);line-height:var(--ink-lh-display-l);font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.ink-title-page{font-family:var(--ink-font-interface);font-size:var(--ink-fs-title-page);line-height:var(--ink-lh-title-page);font-weight:700;letter-spacing:0}
+.ink-title-section{font-family:var(--ink-font-interface);font-size:var(--ink-fs-title-section);line-height:var(--ink-lh-title-section);font-weight:700;letter-spacing:0}
+.ink-body{font-family:var(--ink-font-interface);font-size:var(--ink-fs-body);line-height:var(--ink-lh-body);font-weight:400;letter-spacing:0}
+.ink-control{font-family:var(--ink-font-interface);font-size:var(--ink-fs-control);line-height:var(--ink-lh-control);font-weight:700;letter-spacing:.01em}
+.ink-caption{font-family:var(--ink-font-interface);font-size:var(--ink-fs-caption);line-height:var(--ink-lh-caption);font-weight:400;letter-spacing:.01em}
+.ink-micro{font-family:var(--ink-font-interface);font-size:var(--ink-fs-micro);line-height:var(--ink-lh-micro);font-weight:700;letter-spacing:.02em}
+.ink-mono{font-family:var(--ink-font-mono);font-size:var(--ink-fs-mono);line-height:var(--ink-lh-mono);font-weight:400;letter-spacing:0}
+.ink-reading{font-family:var(--ink-font-reading);font-size:var(--ink-fs-reading);line-height:var(--ink-lh-reading);font-weight:400;letter-spacing:0}
+
